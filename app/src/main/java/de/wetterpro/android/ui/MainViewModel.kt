@@ -57,6 +57,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val id = if (old != null && de.wetterpro.android.domain.Geo.distanceKm(old.lat, old.lon, p.lat, p.lon) < 1) old.id else g.repo.setGps(p)
         if (!silent) g.settings.update { it.copy(placeId = id, onboarded = true) }; done(true)
     }
+    fun resumeUpdate() = viewModelScope.launch { if (_update.value == UpdateState.Idle) g.updater.pending()?.let { (i, f) -> if (_update.value == UpdateState.Idle) _update.value = UpdateState.Ready(i, f) } }
     fun checkUpdate() = viewModelScope.launch { _update.value = UpdateState.Checking; _update.value = try { g.updater.check()?.let { UpdateState.Available(it) } ?: UpdateState.Latest } catch (e: Exception) { UpdateState.Failed(if ((e as? retrofit2.HttpException)?.code() == 404) "Es wurde noch kein Update veröffentlicht." else "Die Update-Prüfung ist gerade nicht erreichbar.") } }
     fun download(i: UpdateInfo) = viewModelScope.launch { _update.value = UpdateState.Loading(i, 0f); _update.value = try { UpdateState.Ready(i, g.updater.download(i) { _update.value = UpdateState.Loading(i, it) }) } catch (e: Exception) { UpdateState.Failed(e.message ?: "Download fehlgeschlagen.") } }
     fun say(s: String) { _msg.tryEmit(s) }

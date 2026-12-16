@@ -48,7 +48,7 @@ android {
         versionName = wpVersionName
         // Pflichtangabe laut Nutzungsbedingungen von MET Norway (identifizierbarer User-Agent)
         buildConfigField("String", "CONTACT", "\"github.com/CyberMolch/WetterPro\"")
-        buildConfigField("String", "UPDATE_URL", "\"https://raw.githubusercontent.com/CyberMolch/WetterPro/updates/update.json\"")
+        buildConfigField("String", "UPDATE_URL", "\"${(findProperty("wpUpdateUrl") as String?) ?: "https://raw.githubusercontent.com/CyberMolch/WetterPro/updates/update.json"}\"")
         buildConfigField("String", "PROJECT_URL", "\"https://github.com/CyberMolch/WetterPro\"")
     }
     androidResources { localeFilters += listOf("de") }

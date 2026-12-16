@@ -40,7 +40,19 @@ class Updater(private val c: Context, private val http: Http) {
             r.body.byteStream().use { s -> f.outputStream().use { o -> while (true) { val n = s.read(buf); if (n < 0) break; o.write(buf, 0, n); md.update(buf, 0, n); done += n; if (total > 0) progress(done.toFloat() / total) } } }
         }
         verify(f, i, md.digest().joinToString("") { "%02x".format(it) })?.let { f.delete(); throw IOException(it) }
-        f
+        File(dir, "info.json").writeText(http.json.encodeToString(UpdateInfo.serializer(), i)); f
+    }
+
+    /**
+     * Bereits geladenes, weiterhin gültiges Update. Nötig, weil Android die App beendet, sobald
+     * „Aus dieser Quelle zulassen“ aktiviert wird. Veraltete Downloads werden dabei gelöscht.
+     */
+    suspend fun pending(): Pair<UpdateInfo, File>? = withContext(Dispatchers.IO) {
+        val dir = File(c.cacheDir, "updates"); runCatching {
+            val i = http.json.decodeFromString(UpdateInfo.serializer(), File(dir, "info.json").readText()); val f = File(dir, "WetterPro-${i.versionName}-release.apk"); val md = MessageDigest.getInstance("SHA-256")
+            f.inputStream().use { s -> val b = ByteArray(65536); while (true) { val n = s.read(b); if (n < 0) break; md.update(b, 0, n) } }
+            check(verify(f, i, md.digest().joinToString("") { "%02x".format(it) }) == null); i to f
+        }.getOrElse { dir.deleteRecursively(); null }
     }
 
     private fun signers(p: PackageInfo?): Set<String> = p?.signingInfo?.apkContentsSigners?.map { MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).joinToString("") { b -> "%02x".format(b) } }?.toSet() ?: emptySet()

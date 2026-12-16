@@ -23,10 +23,10 @@ data class Bundle(val weather: Weather? = null, val air: AirQuality? = null, val
 
 /** Verständliche Fehlermeldungen statt technischer Texte. */
 fun Throwable.german(what: String = "Der Datenanbieter"): String = when (this) {
-    is java.net.UnknownHostException, is java.net.ConnectException -> "Keine Internetverbindung. Gespeicherte Daten werden angezeigt."
+    is java.net.UnknownHostException, is java.net.ConnectException -> "Keine Internetverbindung."
     is java.net.SocketTimeoutException, is java.io.InterruptedIOException -> "$what antwortet gerade nicht. Bitte später erneut versuchen."
     is retrofit2.HttpException -> if (code() == 429) "$what meldet zu viele Abrufe. Bitte später erneut versuchen." else "$what ist derzeit nicht erreichbar (Fehler ${code()})."
-    is IOException -> "$what ist gerade nicht erreichbar. Gespeicherte Daten werden angezeigt."
+    is IOException -> "$what ist gerade nicht erreichbar."
     else -> "$what hat unerwartete Daten geliefert."
 }
 
