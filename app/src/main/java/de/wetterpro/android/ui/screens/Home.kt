@@ -65,8 +65,9 @@ fun HomeScreen(st: AppState, load: LoadState, vm: MainViewModel, go: (String) ->
 @Composable
 private fun Hero(st: AppState, f: Fmt, animate: Boolean) { val w = st.data.weather; val cur = w?.current; val day = w?.days?.firstOrNull { it.epochDay == Dates.today(w.zone) }
     BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 190.dp)) {
-        val narrow = maxWidth / androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtMost(1.1f) < 350.dp; val art = (maxWidth * if (narrow) .40f else .45f).coerceIn(110.dp, 240.dp)
-        if (cur != null) HeroArt(cur.cond, cur.isDay, animate, Modifier.align(Alignment.TopCenter).offset(x = if (narrow) 14.dp else 4.dp, y = if (narrow) (-8).dp else 2.dp), art)
+        val long = f.t(cur?.temp).length - 2   // breitere Temperaturen („12°“, „−12°“) schieben das Bild etwas nach rechts
+        val narrow = maxWidth / androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtMost(1.1f) < 350.dp; val art = (maxWidth * if (narrow) .40f else .45f).coerceIn(110.dp, 240.dp) * if (long >= 2) .86f else if (long == 1) .95f else 1f
+        if (cur != null) HeroArt(cur.cond, cur.isDay, animate, Modifier.align(Alignment.TopCenter).offset(x = (if (narrow) 14.dp else 4.dp) + (if (long >= 2) 18.dp else if (long == 1) 11.dp else 0.dp), y = if (narrow) (-8).dp else 2.dp), art)
         Column(Modifier.align(Alignment.TopStart).padding(start = 4.dp).clearAndSetSemantics { if (cur != null) contentDescription = "Aktuell ${f.tUnit(cur.temp)}, ${cur.cond.label(cur.isDay)}, gefühlt ${f.tUnit(cur.feels)}, Höchstwert ${f.t(day?.tMax)}, Tiefstwert ${f.t(day?.tMin)}" }) {
             Dense(1.1f) { Text(f.t(animatedValue(cur?.temp)), style = T.displayLarge, color = OnScene, maxLines = 1) }
             Text(cur?.cond?.label(cur.isDay) ?: "–", style = T.titleLarge, color = OnScene); Spacer(Modifier.height(2.dp))
