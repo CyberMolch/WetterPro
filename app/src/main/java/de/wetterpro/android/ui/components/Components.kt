@@ -142,7 +142,7 @@ fun Page(@DrawableRes scene: Int, sceneHeight: Dp, top: @Composable () -> Unit, 
 }
 
 @Composable
-fun PageTitle(@DrawableRes icon: Int, title: String, sub: String, tint: Color, trailing: (@Composable () -> Unit)? = null) = BoxWithConstraints(Modifier.fillMaxWidth()) { val stack = trailing != null && maxWidth / LocalDensity.current.fontScale < 350.dp; Column { if (stack) trailing?.invoke(); Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+fun PageTitle(@DrawableRes icon: Int, title: String, sub: String, tint: Color, trailing: (@Composable () -> Unit)? = null) = BoxWithConstraints(Modifier.fillMaxWidth()) { val limit = if (title.length > 11) 440.dp else 350.dp; val usable = maxWidth / LocalDensity.current.fontScale; val stack = trailing != null && usable < limit; Column { if (stack) trailing?.invoke(); Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
     Ic(icon, tint, 42.dp); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(title, style = T.headlineMedium, color = OnScene, modifier = Modifier.semantics { heading() }); Text(sub, style = T.bodyMedium, color = OnSceneSub) }; if (trailing != null && !stack) { Spacer(Modifier.width(8.dp)); Box(Modifier.widthIn(max = 150.dp)) { trailing() } }
 } } }
 

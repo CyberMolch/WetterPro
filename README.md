@@ -9,7 +9,11 @@ Native Android-Wetter-App (Kotlin, Jetpack Compose) in deutscher Sprache. Keine 
 | Android | ab Android 10 (API 29), Ziel Android 16 (API 36) |
 | Installation | [Neueste APK im Update-Kanal](https://github.com/CyberMolch/WetterPro/tree/updates) |
 
-![Startseite](docs/screenshots/startseite.png)
+| Start | Radar | Pollen | Schnee |
+|---|---|---|---|
+| ![](docs/screenshots/startseite.png) | ![](docs/screenshots/radar.png) | ![](docs/screenshots/pollen.png) | ![](docs/screenshots/schnee.png) |
+
+Echte Screenshots aus dem automatischen Gerätetest (Android 15).
 
 ## Installieren
 
@@ -97,6 +101,12 @@ SHA-256-Fingerabdruck des Release-Zertifikats (gültig bis 2126):
 5. Veröffentlichen: `scripts/publish-update.sh "Änderung 1" "Änderung 2"`
 
 Das Skript prüft Versionsnummer, App-ID und Signatur, legt APK und `update.json` in den Branch `updates` und lädt ihn hoch. Installierte Apps melden das Update beim nächsten Prüfen. Vor dem Installieren vergleicht die App Prüfsumme, App-ID, Version und Signatur.
+
+## Was getestet ist
+
+Bei jedem Hochladen prüft GitHub Actions auf Emulatoren mit Android 10 und Android 15: Installation, alle Seiten mit Live-Daten, Offline-Start, Update alt → neu mit Erhalt von Ort, Einstellung und Favorit, keine Abstürze. Für 1.0.0 zusätzlich von Hand im Emulator (Android 11): Update mit dem echten Release-Schlüssel, Update aus der App heraus, Ablehnung einer fremd signierten APK, Benachrichtigung zu einer echten DWD-Warnung.
+
+Nicht getestet: echte Smartphones, GPS-Ortung unter freiem Himmel, Akkuverbrauch über mehrere Tage, Widgets auf verschiedenen Startbildschirm-Apps.
 
 ## Aufbau
 
