@@ -1,5 +1,15 @@
 # Änderungen
 
+## 1.1.0 (versionCode 2) – 16.12.2026
+
+- Startseite: „Stündliche Vorhersage“ steht jetzt über der „5-Tage-Vorhersage“
+- 5-Tage-Vorhersage zeigt Pollen nur von Februar bis Oktober und Schnee nur von November bis März, automatisch nach Datum am Ort (Südhalbkugel um ein halbes Jahr versetzt)
+- Bewegte Wettersymbole: drehende Sonne, ziehende Wolken, fallender Regen und Schnee, Blitze
+- Neue Himmelseffekte: Regen und Schnee folgen Windrichtung und Windstärke, Sonnenstrahlen, ziehende Wolken und Nebel, Sternschnuppen, Blitze, langsame Kamerafahrt
+- Karten gleiten herein, Diagramme und Balken bauen sich auf, Temperatur zählt hoch, Antippen federt nach
+- Glocke schwingt und Warnhinweis pulsiert bei aktiver Warnung; Pollenflug je nach Belastung; Schneefall auf der Schneekarte nur bei erwartetem Neuschnee
+- Alle Effekte ruhen bei ausgeschalteten Animationen, im Energiesparmodus und im Hintergrund
+
 ## 1.0.0 (versionCode 1) – 16.12.2026
 
 Erste Version.

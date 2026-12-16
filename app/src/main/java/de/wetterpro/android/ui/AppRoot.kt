@@ -11,6 +11,11 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -26,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -53,8 +59,9 @@ fun AppRoot(vm: MainViewModel, route: String? = null, onRoute: () -> Unit = {}) 
     val st by vm.state.collectAsStateWithLifecycle(); val load by vm.load.collectAsStateWithLifecycle()
     WetterProTheme(st.settings.theme) { if (!st.ready) { Box(Modifier.fillMaxSize().background(LocalWp.current.bg)); return@WetterProTheme }
         val ctx = LocalContext.current; val power = remember { ctx.getSystemService(Context.POWER_SERVICE) as PowerManager }; val scaleOn = remember { android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }; val fx = st.settings.animations && scaleOn && !power.isPowerSaveMode
-        if (st.place == null) { CompositionLocalProvider(LocalChrome provides Chrome({}, {}, {}, {}, {}, false, 24.dp, "", fx)) { WithMessages(vm, 0.dp) { OnboardingScreen(vm) } }; return@WetterProTheme }
-        Main(vm, st, load, fx, route, onRoute)
+        CompositionLocalProvider(LocalTime provides ticker(fx, 30)) {
+        if (st.place == null) { CompositionLocalProvider(LocalChrome provides Chrome({}, {}, {}, {}, {}, false, 24.dp, "", fx)) { WithMessages(vm, 0.dp) { OnboardingScreen(vm) } } } else Main(vm, st, load, fx, route, onRoute)
+        }
     }
 }
 
@@ -78,7 +85,7 @@ private fun Main(vm: MainViewModel, st: AppState, load: LoadState, fx: Boolean, 
     val ctx = LocalContext.current; val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}; LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33 && !de.wetterpro.android.work.Notifier.allowed(ctx)) { val p = ctx.getSharedPreferences("once", Context.MODE_PRIVATE); if (!p.getBoolean("asked", false)) { p.edit().putBoolean("asked", true).apply(); ask.launch(Manifest.permission.POST_NOTIFICATIONS) } } }
     val chrome = Chrome({ scope.launch { drawer.open() } }, { go("alerts") }, { go("settings") }, { if (!nav.popBackStack()) go("home") }, { go("places") }, st.data.alerts?.active()?.isNotEmpty() == true, barH, st.place!!.name, fx)
     ModalNavigationDrawer({ Drawer(cur) { r -> scope.launch { drawer.close() }; go(r) } }, drawerState = drawer, gesturesEnabled = drawer.isOpen) { CompositionLocalProvider(LocalChrome provides chrome) { BoxWithMessages(vm, barH) {
-        NavHost(nav, "home", Modifier.fillMaxSize(), enterTransition = { if (fx) fadeIn(tween(180)) else EnterTransition.None }, exitTransition = { if (fx) fadeOut(tween(140)) else androidx.compose.animation.ExitTransition.None }) {
+        NavHost(nav, "home", Modifier.fillMaxSize(), enterTransition = { if (fx) fadeIn(tween(240)) + scaleIn(tween(300), .97f) else EnterTransition.None }, exitTransition = { if (fx) fadeOut(tween(150)) + scaleOut(tween(200), 1.02f) else androidx.compose.animation.ExitTransition.None }) {
             composable("home") { HomeScreen(st, load, vm, ::go) }; composable("radar") { RadarScreen(st, full) { full = it } }; composable("pollen") { PollenScreen(st, ::go) }; composable("snow") { SnowScreen(st, ::go) }; composable("forecast") { ForecastScreen(st, ::go) }; composable("more") { MoreScreen(::go) }; composable("settings") { SettingsScreen(st, vm, ::go) }
             composable("hourly") { HourlyScreen(st) }; composable("day/{d}") { DayScreen(st, it.arguments?.getString("d")?.toLongOrNull() ?: 0) }; composable("maps") { MapsScreen(st, full, { full = it }, ::go) }; composable("details") { DetailsScreen(st, ::go) }; composable("alerts") { AlertsScreen(st, vm, ::go) }; composable("places") { PlacesScreen(st, vm) { nav.popBackStack() } }
             composable("stations") { StationsScreen(st) }; composable("pollen_types") { PollenTypesScreen(st, vm) }; composable("sources") { SourcesScreen() }; composable("privacy") { PrivacyScreen() }; composable("about") { AboutScreen(vm) }
@@ -92,8 +99,8 @@ private fun BoxWithMessages(vm: MainViewModel, bottom: androidx.compose.ui.unit.
 @Composable
 private fun BottomBar(cur: String, go: (String) -> Unit) { val c = LocalWp.current; val sh = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp); val sel = if (cur == "settings") "settings" else PARENT[cur] ?: cur; val tabs = if (cur == "settings") TABS.dropLast(1) + Tab("settings", "Einstellungen", R.drawable.ic_settings) else TABS
     Box(Modifier.fillMaxWidth().clip(sh).background(c.navBar).border(1.dp, Brush.verticalGradient(listOf(if (c.light) Color(0xFFC6D6E8) else Color(0x668FB8E8), Color.Transparent)), sh).navigationBarsPadding(), Alignment.Center) { Dense(1.1f) { Row(Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 6.dp, vertical = 7.dp)) { tabs.forEach { t -> val on = t.route == sel; val green = on && t.route == "pollen"; val ts = RoundedCornerShape(17.dp)
-        val fill = if (green) listOf(Color(0xFF4E9C1F), Color(0xFF0E4A3A)) else listOf(Color(0xFF1D86E6), Color(0xFF0B4388)); val edge = if (green) Color(0xFFA7EE5A) else Color(0xFF6CC4FF)
-        Column(Modifier.weight(1f).clip(ts).then(if (on) Modifier.background(Brush.verticalGradient(fill)).border(1.dp, Brush.verticalGradient(listOf(edge, edge.copy(alpha = .25f))), ts) else Modifier).selectable(on, role = Role.Tab) { go(t.route) }.heightIn(min = 56.dp).padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { val col = if (on) Color.White else if (c.light) Color(0xFF3C536F) else Color(0xFFE2ECF9); Ic(if (on) t.iconOn else t.icon, col, 25.dp); Spacer(Modifier.height(3.dp)); Text(t.title, style = if (t.title.length > 10) T.labelSmall.copy(fontSize = T.labelSmall.fontSize * .92f) else T.labelMedium, color = col, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible) } } } } }
+        val fill = if (green) listOf(Color(0xFF4E9C1F), Color(0xFF0E4A3A)) else listOf(Color(0xFF1D86E6), Color(0xFF0B4388)); val edge = if (green) Color(0xFFA7EE5A) else Color(0xFF6CC4FF); val fx = LocalChrome.current.effects; val a by animateFloatAsState(if (on) 1f else 0f, if (fx) tween(260) else snap(), label = "tab"); val pop by animateFloatAsState(if (on) 1.10f else 1f, if (fx) spring(.38f, 420f) else snap(), label = "pop")
+        Column(Modifier.weight(1f).clip(ts).then(if (on) Modifier.background(Brush.verticalGradient(fill), alpha = a).border(1.dp, Brush.verticalGradient(listOf(edge.copy(alpha = a), edge.copy(alpha = .25f * a))), ts) else Modifier).selectable(on, role = Role.Tab) { go(t.route) }.heightIn(min = 56.dp).padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { val col = if (on) Color.White else if (c.light) Color(0xFF3C536F) else Color(0xFFE2ECF9); Ic(if (on) t.iconOn else t.icon, col, 25.dp, modifier = Modifier.graphicsLayer { scaleX = pop; scaleY = pop }); Spacer(Modifier.height(3.dp)); Text(t.title, style = if (t.title.length > 10) T.labelSmall.copy(fontSize = T.labelSmall.fontSize * .92f) else T.labelMedium, color = col, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible) } } } } }
 }
 
 @Composable

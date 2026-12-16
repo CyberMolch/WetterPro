@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.wetterpro.android.data.local.Assets
+import de.wetterpro.android.ui.components.LocalChrome
+import de.wetterpro.android.ui.components.LocalTime
 import de.wetterpro.android.ui.theme.Figtree
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -101,7 +103,10 @@ fun WeatherMap(state: MapState, modifier: Modifier, light: Boolean, assets: Asse
         for ((k, t) in mk) { val x = state.sx(Merc.x(k.lon)); val y = state.sy(Merc.y(k.lat))
             if (k.home) { drawCircle(Color(0x4022B8FF), 17.dp.toPx(), Offset(x, y)); drawCircle(Color.White, 8.dp.toPx(), Offset(x, y)); drawCircle(Color(0xFF1597FF), 5.5.dp.toPx(), Offset(x, y)) }
             else if (t != null) { val pw = t.size.width + 14.dp.toPx(); val ph = t.size.height + 6.dp.toPx(); val o = Offset(x - pw / 2, y - ph / 2); drawRoundRect(Color(0xF01B5FAE), o, Size(pw, ph), CornerRadius(ph / 2)); drawRoundRect(Color(0xFF8FD4FF), o, Size(pw, ph), CornerRadius(ph / 2), Stroke(1.dp.toPx())); drawText(t, topLeft = o + Offset(7.dp.toPx(), 3.dp.toPx())) } }
-    } }
+    }
+        // Pulsierender Standort als eigene Ebene, damit die Karte selbst nicht ständig neu gezeichnet wird
+        val home = markers.firstOrNull { it.home }; if (home != null && LocalChrome.current.effects) { val clock = LocalTime.current; Canvas(Modifier.fillMaxSize()) { val o = Offset(state.sx(Merc.x(home.lon)), state.sy(Merc.y(home.lat))); for (k in 0..1) { val q = (clock.value * .45f + k * .5f) % 1f; drawCircle(Color(0xFF4FC3FF), (8 + 22 * q).dp.toPx(), o, alpha = (1 - q) * .7f, style = Stroke(1.8.dp.toPx())) } } }
+    }
 }
 
 private fun DrawScope.tile(b: Bitmap, src: IntArray?, s: MapState, x0: Double, y0: Double, x1: Double, y1: Double) {

@@ -35,6 +35,11 @@ class CoreTest {
     @Test fun einheitenUndFehlendeWerte() { val f = Fmt(Settings()); assertEquals("17°", f.t(16.6)); assertEquals("0°", f.t(-0.3)); assertEquals("1.018 hPa", f.press(1018.0)); assertEquals("0,0 mm", f.rain(0.0)); assertEquals(NA, f.snow(null)); assertEquals("0 cm", f.snow(0.0)); assertEquals("<1 cm", f.snow(.4)); assertEquals(NA, f.rain(null)); assertEquals("–", f.t(null))
         val u = Fmt(Settings(temp = TempUnit.F, wind = WindUnit.MS)); assertEquals("68°", u.t(20.0)); assertEquals("10 m/s", u.wind(36.0)) }
     @Test fun dwdPollenSkala() { assertEquals(PollenLevel.NONE, PollenSource.fromDwd("0")!!.level); assertEquals(PollenLevel.MODERATE, PollenSource.fromDwd("1-2")!!.level); assertEquals(PollenLevel.HIGH, PollenSource.fromDwd("3")!!.level); assertNull(PollenSource.fromDwd("-1")); assertNull(PollenSource.fromDwd(null)) }
+    /** Saisonspalten der 5-Tage-Vorhersage: Pollen Feb–Okt, Schnee Nov–März; nie beide ausgeblendet. */
+    @Test fun saisonSpalten() { fun d(m: Int, t: Int = 15) = LocalDate.of(2027, m, t).toEpochDay()
+        for (m in 1..12) { assertEquals("Pollen $m", m in 2..10, Seasons.pollen(d(m), 52.5)); assertEquals("Schnee $m", m >= 11 || m <= 3, Seasons.snow(d(m), 52.5)); assertTrue(Seasons.pollen(d(m), 52.5) || Seasons.snow(d(m), 52.5)) }
+        assertFalse(Seasons.pollen(d(1, 31), 52.5)); assertTrue(Seasons.pollen(d(2, 1), 52.5)); assertTrue(Seasons.pollen(d(10, 31), 52.5)); assertFalse(Seasons.pollen(d(11, 1), 52.5)); assertFalse(Seasons.snow(d(4, 1), 52.5))
+        assertTrue(Seasons.snow(d(7), -33.9)); assertFalse(Seasons.snow(d(1), -33.9)); assertTrue(Seasons.pollen(d(1), -33.9)) }
     @Test fun mercator() { assertEquals(52.5, Merc.lat(Merc.y(52.5)), 1e-9); assertEquals(13.4, Merc.lon(Merc.x(13.4)), 1e-9) }
     @Test fun windrichtung() { assertEquals("SW", Meteo.dir(225.0)); assertEquals("N", Meteo.dir(359.0)) }
 

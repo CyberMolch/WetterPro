@@ -48,9 +48,15 @@ start(); check("App-Start", alive()); check("Erststart-Seite", until("Willkommen
 tap("Stadt oder Postleitzahl", exact=False); sh("input text 06925"); ok = until("Annaburg", 40); check("Ortssuche per Postleitzahl", ok); shot("02_suche"); tap("Annaburg")
 wait(2)
 if find("Zulassen") or find("Allow"): tap("Zulassen", tries=1) or tap("Allow", tries=1)
-ok = until("5-Tage-Vorhersage", 120) ; check("Startseite mit Live-Daten", ok); wait(6); shot("03_start")
+ok = until("Luftdruck", 120) ; check("Startseite mit Live-Daten", ok); wait(6); shot("03_start")
 x = texts(); check("Ort und Temperatur sichtbar", "Annaburg" in x and "°" in x, x[:160])
-for i in range(3): swipe(); shot(f"04_start_{i+1}")
+yh = yd = None; row = ""
+for i in range(3):
+    ns = nodes(); a = [c[1] for t, d, c in ns if t == "Stündliche Vorhersage"]; b = [c[1] for t, d, c in ns if t == "5-Tage-Vorhersage"]
+    if a and b: yh, yd = a[0], b[0]
+    row = next((d for t, d, c in ns if d and "Regen" in d and "Wind" in d and "bis" in d), row); swipe(); shot(f"04_start_{i+1}")
+check("Stündliche Vorhersage steht über der 5-Tage-Vorhersage", yh is not None and yh < yd, f"{yh} / {yd}")
+m = int(sh("date +%m")); check("5-Tage-Vorhersage: Pollen und Schnee nach Saison", row and ("Pollen" in row) == (2 <= m <= 10) and ("Schneehöhe" in row) == (m >= 11 or m <= 3), f"Monat {m}: {row}")
 for tab, mark, n in (("Radar", "Niederschlag in mm/h", "05_radar"), ("Pollen", "Aktuelle Pollenbelastung", "06_pollen"), ("Schnee", "Schneehöhen", "07_schnee"), ("Prognose", "Temperaturverlauf", "08_prognose"), ("Mehr", "Weitere Funktionen", "09_mehr")):
     tap(tab, low=True); ok = until(mark, 30); wait(7 if tab == "Radar" else 2); shot(n); check(f"Seite {tab}", ok and alive())
     if tab == "Radar":
@@ -64,15 +70,23 @@ tap("Nach Updates suchen"); wait(5); shot("18_updatepruefung"); check("Update-Pr
 # Einstellung ändern und Favorit setzen, um den Datenerhalt beim Update zu prüfen
 tap("Mehr", low=True); tap("Einstellungen"); until("Einheiten", 15); tap("°F Fahrenheit"); wait(1); check("Einheit umstellen", True)
 sh("input keyevent 4"); wait(1); tap("Mehr", low=True); tap("Standorte"); until("Aktuellen Standort", 15); tap("Als Favorit markieren"); check("Favorit setzen", until("Favorit entfernen", 10))
-sh(f"am force-stop {PKG}"); sh("svc wifi disable; svc data disable; cmd connectivity airplane-mode enable"); wait(3); start(); wait(4); x = texts(); shot("19_offline"); check("Offline: gespeicherte Daten sichtbar", "Annaburg" in x and "5-Tage-Vorhersage" in x, x[:140])
+sh(f"am force-stop {PKG}"); sh("svc wifi disable; svc data disable; cmd connectivity airplane-mode enable"); wait(3); start(); wait(4); x = texts(); shot("19_offline"); check("Offline: gespeicherte Daten sichtbar", "Annaburg" in x and "Luftdruck" in x, x[:140])
 sh("cmd connectivity airplane-mode disable; svc wifi enable; svc data enable"); wait(8)
 v0 = re.search(r"versionCode=(\d+)", sh(f"dumpsys package {PKG}")).group(1); f0 = re.search(r"firstInstallTime=(.*)", sh(f"dumpsys package {PKG}")).group(1)
 o = adb("install", "-r", NEW, t=1200); d = sh(f"dumpsys package {PKG}"); v1 = re.search(r"versionCode=(\d+)", d).group(1)
 check("Update ohne Deinstallation", "Success" in o and int(v1) > int(v0) and re.search(r"firstInstallTime=(.*)", d).group(1) == f0, f"versionCode {v0} → {v1}")
-start(); ok = until("5-Tage-Vorhersage", 90); wait(3); x = texts(); shot("20_nach_update"); t = [int(m) for m in re.findall(r"(-?\d+)°", x)]; check("Nach Update: Ort erhalten, kein Erststart", ok and "Annaburg" in x and "Willkommen" not in x)
+start(); ok = until("Luftdruck", 90); wait(3); x = texts(); shot("20_nach_update"); t = [int(m) for m in re.findall(r"(-?\d+)°", x)]; check("Nach Update: Ort erhalten, kein Erststart", ok and "Annaburg" in x and "Willkommen" not in x)
 check("Nach Update: Einheit °F erhalten", t and (max(t) > 33), str(t[:8])); tap("Mehr", low=True); tap("Standorte"); check("Nach Update: Favorit erhalten", until("Favorit entfernen", 15))
-# Kurzlauf mit eingeschalteten Animationen
-sh("settings put global animator_duration_scale 1"); sh(f"am force-stop {PKG}"); start(); wait(8); shot("21_animiert"); check("Läuft mit Animationen", alive())
+# Durchlauf mit eingeschalteten Animationen
+ns = nodes(); tabs = {}
+for t in ("Radar", "Pollen", "Schnee", "Prognose", "Mehr", "Wetter"):
+    b = find(t, ns, low=True)
+    if b: tabs[t] = ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)
+check("Untere Leiste vollständig", len(tabs) == 6, str(tabs))
+sh("settings put global animator_duration_scale 1"); sh(f"am force-stop {PKG}"); start(); wait(8); shot("21_animiert")
+# Bei laufenden Animationen liefert uiautomator keine Texte, deshalb Bedienung über Koordinaten der unteren Leiste
+for i in range(3): swipe(); shot(f"22_animiert_start_{i+1}")
+for t, (x, y) in tabs.items(): sh(f"input tap {x} {y}"); wait(1); shot(f"23_animiert_{t}_a"); wait(3); shot(f"23_animiert_{t}_b"); swipe(); check(f"Seite {t} mit Animationen", alive())
 anr = [l for l in adb("logcat", "-d").splitlines() if "ANR in " + PKG in l]; check("WetterPro reagiert durchgehend (kein ANR)", not anr, " ".join(anr)[:200])
 c = crashes(); check("Keine Abstürze", not c, " ".join(c)[:300]); open(f"{OUT}/logcat.txt", "w").write(adb("logcat", "-d", "-t", "3000"))
 bad = [r for r in results if not r[1]]; open(f"{OUT}/ergebnis.txt", "w").write("\n".join(("OK     " if r[1] else "FEHLER ") + r[0] + "  " + r[2] for r in results))

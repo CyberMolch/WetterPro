@@ -5,7 +5,7 @@ Native Android-Wetter-App (Kotlin, Jetpack Compose) in deutscher Sprache. Keine 
 | | |
 |---|---|
 | Application-ID | `de.wetterpro.android` (dauerhaft, nie ändern) |
-| Version | 1.0.0 (versionCode 1) |
+| Version | 1.1.0 (versionCode 2) |
 | Android | ab Android 10 (API 29), Ziel Android 16 (API 36) |
 | Installation | [Neueste APK im Update-Kanal](https://github.com/CyberMolch/WetterPro/tree/updates) |
 
@@ -17,7 +17,7 @@ Echte Screenshots aus dem automatischen Gerätetest (Android 15).
 
 ## Installieren
 
-1. `WetterPro-1.0.0-release.apk` auf das Smartphone laden und antippen.
+1. `WetterPro-1.1.0-release.apk` auf das Smartphone laden und antippen.
 2. Beim ersten Mal fragt Android, ob Apps aus dieser Quelle installiert werden dürfen. Das einmal erlauben.
 3. Ort suchen oder Standort freigeben. Fertig.
 
@@ -26,8 +26,8 @@ Updates werden **über** die vorhandene App installiert. Orte, Favoriten, Einste
 ## Funktionen
 
 - **Startseite (Design B):** Ort, Datum, Temperatur, gefühlte Temperatur, Höchst-/Tiefstwert, Wind, Regen, UV, Luftdruck, Pollenbelastung, Schneehöhe, 5-Tage-Vorhersage, Stundenprognose, Details, Radarvorschau, Bergwetter
-- **12 Wetterhintergründe** nach Wetterlage und Tageszeit, mit sparsamen Animationen
-- **24-Stunden-Prognose** mit Temperatur- und Niederschlagsdiagramm, **5-Tage-Vorhersage** mit Tagesansicht
+- **12 Wetterhintergründe** nach Wetterlage und Tageszeit, mit Animationen, die Wind und Niederschlag am Ort folgen (abschaltbar)
+- **24-Stunden-Prognose** mit Temperatur- und Niederschlagsdiagramm, **5-Tage-Vorhersage** mit Tagesansicht; Pollen (Februar bis Oktober) und Schnee (November bis März) erscheinen dort automatisch nach Saison
 - **Radar:** DWD-Messung (2 h zurück) und DWD-Vorhersage (2 h voraus) klar getrennt; außerhalb Deutschlands RainViewer (nur Messungen)
 - **8 Kartenebenen:** Niederschlag, Temperatur, Wind, Bewölkung (Satellit), Luftdruck, Schneehöhe (Stationen), Schneefall, Warnungen
 - **Pollen:** 8 Arten, Trend, Prognose, eigene Auswahl · **Schnee:** Messwert und Modellwert getrennt, Stationen, Verlauf, Prognose

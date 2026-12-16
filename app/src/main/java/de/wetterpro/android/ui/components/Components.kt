@@ -53,7 +53,7 @@ fun Img(@DrawableRes id: Int, size: Dp, cd: String? = null, modifier: Modifier =
 @Composable
 fun Glass(modifier: Modifier = Modifier, shape: Shape = CardShape, onClick: (() -> Unit)? = null, accent: Color? = null, padding: PaddingValues = PaddingValues(14.dp), content: @Composable ColumnScope.() -> Unit) {
     val c = LocalWp.current
-    Column(modifier.clip(shape).background(c.card).then(if (accent != null) Modifier.background(Brush.linearGradient(listOf(accent.copy(alpha = .30f), Color.Transparent), Offset.Zero, Offset(420f, 420f))) else Modifier).border(1.dp, c.border, shape).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier).padding(padding), content = content)
+    Column(modifier.reveal().then(if (onClick != null) Modifier.tap(shape = shape, onClick = onClick) else Modifier).clip(shape).background(c.card).then(if (accent != null) Modifier.background(Brush.linearGradient(listOf(accent.copy(alpha = .30f), Color.Transparent), Offset.Zero, Offset(420f, 420f))) else Modifier).border(1.dp, c.border, shape).padding(padding), content = content)
 }
 
 /** Dichte Tabellen: Schriftvergrößerung wird auf ein noch darstellbares Maß begrenzt. */
@@ -102,7 +102,7 @@ fun BrandBar(accent: Color, italic: Boolean = false) { val ch = LocalChrome.curr
     Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(52.dp)) {
         Box(Modifier.align(Alignment.CenterStart)) { TopIcon(R.drawable.ic_menu, "Menü öffnen", onClick = ch.menu) }
         Box(Modifier.align(Alignment.Center)) { Logo(accent, italic) }
-        Row(Modifier.align(Alignment.CenterEnd)) { TopIcon(R.drawable.ic_bell, if (ch.hasAlert) "Wetterwarnungen, aktive Warnung vorhanden" else "Wetterwarnungen", if (ch.hasAlert) accent else null, onClick = ch.alerts); TopIcon(R.drawable.ic_settings, "Einstellungen", onClick = ch.settings) }
+        Row(Modifier.align(Alignment.CenterEnd)) { Box(Modifier.sway(Sway.RING, ch.hasAlert)) { TopIcon(R.drawable.ic_bell, if (ch.hasAlert) "Wetterwarnungen, aktive Warnung vorhanden" else "Wetterwarnungen", if (ch.hasAlert) accent else null, onClick = ch.alerts) }; TopIcon(R.drawable.ic_settings, "Einstellungen", onClick = ch.settings) }
     }
 }
 @Composable
@@ -121,11 +121,14 @@ fun PlacePicker(modifier: Modifier = Modifier, small: Boolean = false) { val ch 
 @Composable
 fun Page(@DrawableRes scene: Int, sceneHeight: Dp, top: @Composable () -> Unit, dim: Float = 0f, effects: (@Composable BoxScope.() -> Unit)? = null, focusY: Float = 1f, onRefresh: (() -> Unit)? = null, refreshing: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalWp.current; val scroll = rememberScrollState(); val ch = LocalChrome.current
+    val scenePx = with(LocalDensity.current) { sceneHeight.toPx() }; val sceneVisible by remember(scenePx) { derivedStateOf { scroll.value < scenePx * 1.1f } }; val clock = LocalTime.current
     val body: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize().background(c.bg).drawBehind { drawRect(Brush.radialGradient(listOf(c.bgGlow.copy(alpha = if (c.light) .5f else .30f), Color.Transparent), Offset(size.width / 2, size.height * .80f), size.width * .9f)) }) {
             Box(Modifier.fillMaxWidth().height(sceneHeight).graphicsLayer { translationY = -scroll.value * .55f; alpha = (1f - scroll.value / (size.height * 1.15f)).coerceIn(0f, 1f) }) {
+                // Langsame Kamerafahrt; Bild und Effekte bewegen sich gemeinsam
+                Box(Modifier.fillMaxSize().then(if (ch.effects && sceneVisible) Modifier.graphicsLayer { val z = 1.025f + .025f * kotlin.math.sin(clock.value * .12f); scaleX = z; scaleY = z; transformOrigin = TransformOrigin(.5f, .8f) } else Modifier)) {
                 Image(painterResource(scene), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(0f, focusY), colorFilter = if (dim > 0) ColorFilter.tint(Color(0xFF0A1430).copy(alpha = dim), BlendMode.SrcAtop) else null)
-                if (effects != null) effects()
+                if (effects != null && sceneVisible) effects() }
                 Box(Modifier.fillMaxSize().drawWithContent {
                     drawRect(Brush.verticalGradient(listOf(Color(0xA6040C1E), Color(0x33040C1E), Color.Transparent), 0f, size.height * .45f)); drawRect(Brush.horizontalGradient(listOf(Color(0x8C040C1E), Color.Transparent), 0f, size.width * .62f))
                     drawRect(Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = .45f), c.bg), size.height * .76f, size.height)) })
