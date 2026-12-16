@@ -13,8 +13,12 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '21' }
       - uses: gradle/actions/setup-gradle@v5
+      - uses: actions/cache@v4
+        with: { path: ~/.m2/repository, key: robolectric-35 }
       - name: Tests, Lint und Debug-Build
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug
+        # Wiederholung, falls Maven Central Downloads drosselt
+        run: |
+          for i in 1 2 3; do ./gradlew testDebugUnitTest lintDebug assembleDebug --continue && exit 0; sleep 60; done; exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: berichte, path: app/build/reports }
