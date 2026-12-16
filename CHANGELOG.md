@@ -4,6 +4,7 @@
 
 - Startseite zeigt oben unter dem Ort, wann die Wetterdaten zuletzt aktualisiert wurden (Uhrzeit und vergangene Zeit, läuft von selbst mit); Antippen lädt neu
 - Daten, die älter als 3 Stunden sind, werden dort farbig hervorgehoben
+- Behoben: Manuelles Aktualisieren wurde in den ersten 2 Minuten ohne Hinweis übersprungen, jetzt nur noch in den ersten 20 Sekunden
 
 ## 1.1.0 (versionCode 2) – 16.12.2026
 

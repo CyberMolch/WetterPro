@@ -43,15 +43,18 @@ class Repository(private val db: AppDatabase, private val http: Http, private va
     /** Maximales Alter je Datenart in Minuten: schont Akku, Datenvolumen und die kostenlosen Dienste. */
     private val ttl = mapOf("weather" to 10, "air" to 60, "pollen" to 120, "snow" to 60, "alerts" to 5)
 
+    /** Von Hand angestoßen lädt das Wetter schon nach 20 Sekunden neu, die selten geänderten übrigen Daten nach 2 Minuten. */
+    internal fun minAge(kind: String, force: Boolean): Long = if (!force) ttl.getValue(kind) * 60_000L else if (kind == "weather") 20_000L else 120_000L
+
     /** @return Fehlertexte; leer bei Erfolg */
     suspend fun refresh(place: Place, force: Boolean = false, only: Set<String>? = null): List<String> = withContext(Dispatchers.IO) { locks.withLock {
         val s = settings.flow.first(); val now = System.currentTimeMillis()
         coroutineScope {
             suspend fun <T> job(kind: String, what: String, ser: KSerializer<T>, load: suspend () -> T): String? {
                 if (only != null && kind !in only) return null
-                val old = db.cache().get(place.id, kind); val age = if (old == null) Long.MAX_VALUE else (now - old.fetchedAt) / 60_000
+                val old = db.cache().get(place.id, kind); val age = if (old == null) Long.MAX_VALUE else now - old.fetchedAt
                 val sameProvider = kind != "weather" || dec(Weather.serializer(), old)?.let { (it.fallbackFor ?: it.provider) == s.provider } == true
-                if (old != null && sameProvider && age in 0..(if (force) 1L else ttl.getValue(kind).toLong())) return null
+                if (old != null && sameProvider && age in 0 until minAge(kind, force)) return null
                 return try { val v = load(); db.cache().put(CacheEntity(place.id, kind, http.json.encodeToString(ser, v), now)); null } catch (e: CancellationException) { throw e } catch (e: Exception) { e.german(what) }
             }
             listOf(
