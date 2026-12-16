@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Nur für die optionale GPS-Standortbestimmung, nur bei geöffneter App -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Wetter-, Pollen-, Schnee- und Update-Hinweise -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Nur für das vom Nutzer bestätigte Installieren neuer WetterPro-Versionen -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:name=".WetterProApp" android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
+        android:theme="@style/Theme.WetterPro" android:supportsRtl="false" android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules" android:fullBackupContent="@xml/backup_rules"
+        android:networkSecurityConfig="@xml/network_security_config" android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="true" tools:targetApi="36">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:theme="@style/Theme.WetterPro.Splash" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+        </provider>
+        <receiver android:name=".widget.CurrentWidgetReceiver" android:exported="true" android:label="@string/widget_current"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_current" /></receiver>
+        <receiver android:name=".widget.ShortWidgetReceiver" android:exported="true" android:label="@string/widget_short"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_short" /></receiver>
+        <receiver android:name=".widget.ForecastWidgetReceiver" android:exported="true" android:label="@string/widget_forecast"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_forecast" /></receiver>
+        <receiver android:name=".widget.PollenWidgetReceiver" android:exported="true" android:label="@string/widget_pollen"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pollen" /></receiver>
+        <receiver android:name=".widget.SnowWidgetReceiver" android:exported="true" android:label="@string/widget_snow"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_snow" /></receiver>
+    </application>
+</manifest>

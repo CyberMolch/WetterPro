@@ -1,0 +1,10 @@
+-keepattributes *Annotation*, InnerClasses, Signature, Exceptions
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+-dontnote kotlinx.serialization.**
+-keepclassmembers class de.wetterpro.android.** { *** Companion; }
+-keepclasseswithmembers class de.wetterpro.android.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class * extends androidx.glance.appwidget.GlanceAppWidget { *; }
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { *; }
+-assumenosideeffects class android.util.Log { public static int v(...); public static int d(...); }

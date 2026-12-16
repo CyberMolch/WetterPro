@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WetterPro</string>
+    <string name="widget_current">WetterPro: Aktuelles Wetter</string>
+    <string name="widget_short">WetterPro: Wetter und Kurzprognose</string>
+    <string name="widget_forecast">WetterPro: 5-Tage-Vorhersage</string>
+    <string name="widget_pollen">WetterPro: Pollenbelastung</string>
+    <string name="widget_snow">WetterPro: Schneehöhe</string>
+    <string name="widget_current_desc">Temperatur und Wetterlage für deinen Ort</string>
+    <string name="widget_short_desc">Aktuelles Wetter und die nächsten Stunden</string>
+    <string name="widget_forecast_desc">Die nächsten fünf Tage auf einen Blick</string>
+    <string name="widget_pollen_desc">Aktuelle Belastung durch deine Pollenarten</string>
+    <string name="widget_snow_desc">Schneehöhe und erwarteter Neuschnee</string>
+</resources>

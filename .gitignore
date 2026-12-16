@@ -1,0 +1,18 @@
+# Build
+.gradle/
+build/
+/dist/
+local.properties
+*.iml
+.idea/
+.kotlin/
+.DS_Store
+captures/
+# Signatur – NIEMALS einchecken
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+signing/
+*Zugangsdaten*
