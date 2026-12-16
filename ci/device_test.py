@@ -55,10 +55,11 @@ for tab, mark, n in (("Radar", "Niederschlag in mm/h", "05_radar"), ("Pollen", "
     if tab == "Radar":
         a = texts(); check("Radarbilder vom DWD", "Deutscher Wetterdienst" in a and "Radarmessung" in a, a[-140:]); tap("Abspielen"); wait(6); shot("05b_radar_animation"); tap("Pause"); tap("Vollbild"); wait(2); shot("05c_radar_vollbild"); check("Radar-Vollbild", find("Vollbild beenden")); tap("Vollbild beenden")
 for item, mark, n in (("Wetterkarten", "Temperatur in °C", "10_karten"), ("Warnungen", "Benachrichtigungen einstellen", "11_warnungen"), ("Stundenprognose", "Regenwahrsch.", "12_stunden"), ("Wetterdetails", "Taupunkt", "13_details"), ("Standorte", "Aktuellen Standort verwenden", "14_standorte"), ("Einstellungen", "Einheiten", "15_einstellungen"), ("Datenschutz", "Kurz gesagt", "16_datenschutz"), ("Über WetterPro und Updates", "App-Aktualisierung", "17_ueber")):
-    tap("Mehr", low=True); check(f"Zurück zur Übersicht vor {item}", until("Weitere Funktionen", 15))
+    if not tap("Mehr", low=True, tries=2): sh("input keyevent 4"); wait(1)   # in den Einstellungen ersetzt „Einstellungen“ den Punkt „Mehr“
+    check(f"Zurück zur Übersicht vor {item}", until("Weitere Funktionen", 15))
     if not find(item): swipe()
     tap(item); ok = until(mark, 25); wait(6 if item == "Wetterkarten" else 1); shot(n); check(f"Seite {item}", ok and alive())
-tap("Nach Updates suchen"); wait(5); shot("18_updatepruefung"); tap("Zurück")
+tap("Nach Updates suchen"); wait(5); shot("18_updatepruefung"); check("Update-Prüfung antwortet", find("neuesten Stand", exact=False) or find("verfügbar", exact=False) or find("noch kein Update", exact=False)); tap("Zurück")
 # Einstellung ändern und Favorit setzen, um den Datenerhalt beim Update zu prüfen
 tap("Mehr", low=True); tap("Einstellungen"); until("Einheiten", 15); tap("°F Fahrenheit"); wait(1); check("Einheit umstellen", True)
 sh("input keyevent 4"); wait(1); tap("Mehr", low=True); tap("Standorte"); until("Aktuellen Standort", 15); tap("Als Favorit markieren"); check("Favorit setzen", until("Favorit entfernen", 10))
