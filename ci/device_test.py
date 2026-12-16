@@ -40,6 +40,7 @@ def swipe(): w, h = map(int, re.search(r"(\d+)x(\d+)", sh("wm size")).groups());
 def start(): sh(f"am start -W -n {PKG}/.MainActivity"); wait(3)
 
 for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"): sh(f"settings put global {k} 0")
+sh("settings put global hide_error_dialogs 1")   # Dialoge fremder Apps (z. B. Pixel Launcher) sollen den Test nicht verdecken
 sh("settings put system screen_off_timeout 1800000; svc power stayon true; input keyevent 224; wm dismiss-keyguard"); adb("logcat", "-c"); adb("uninstall", PKG)
 print(sh("getprop ro.build.version.release").strip(), sh("wm size").strip())
 o = adb("install", OLD, t=1200); check("Installation der APK", "Success" in o, o.strip()[-120:])
@@ -72,6 +73,7 @@ start(); ok = until("5-Tage-Vorhersage", 90); wait(3); x = texts(); shot("20_nac
 check("Nach Update: Einheit °F erhalten", t and (max(t) > 33), str(t[:8])); tap("Mehr", low=True); tap("Standorte"); check("Nach Update: Favorit erhalten", until("Favorit entfernen", 15))
 # Kurzlauf mit eingeschalteten Animationen
 sh("settings put global animator_duration_scale 1"); sh(f"am force-stop {PKG}"); start(); wait(8); shot("21_animiert"); check("Läuft mit Animationen", alive())
+anr = [l for l in adb("logcat", "-d").splitlines() if "ANR in " + PKG in l]; check("WetterPro reagiert durchgehend (kein ANR)", not anr, " ".join(anr)[:200])
 c = crashes(); check("Keine Abstürze", not c, " ".join(c)[:300]); open(f"{OUT}/logcat.txt", "w").write(adb("logcat", "-d", "-t", "3000"))
 bad = [r for r in results if not r[1]]; open(f"{OUT}/ergebnis.txt", "w").write("\n".join(("OK     " if r[1] else "FEHLER ") + r[0] + "  " + r[2] for r in results))
 print(f"\n{len(results)-len(bad)} von {len(results)} Prüfungen bestanden"); sys.exit(1 if bad else 0)
