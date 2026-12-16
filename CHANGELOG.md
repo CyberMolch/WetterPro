@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.1.1 (versionCode 3) – 16.12.2026
+
+- Startseite zeigt oben unter dem Ort, wann die Wetterdaten zuletzt aktualisiert wurden (Uhrzeit und vergangene Zeit, läuft von selbst mit); Antippen lädt neu
+- Daten, die älter als 3 Stunden sind, werden dort farbig hervorgehoben
+
 ## 1.1.0 (versionCode 2) – 16.12.2026
 
 - Startseite: „Stündliche Vorhersage“ steht jetzt über der „5-Tage-Vorhersage“

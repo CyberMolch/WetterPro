@@ -50,6 +50,11 @@ wait(2)
 if find("Zulassen") or find("Allow"): tap("Zulassen", tries=1) or tap("Allow", tries=1)
 ok = until("Luftdruck", 120) ; check("Startseite mit Live-Daten", ok); wait(6); shot("03_start")
 x = texts(); check("Ort und Temperatur sichtbar", "Annaburg" in x and "°" in x, x[:160])
+until("Aktualisiert: ", 40); a = next((t for t, d, b in nodes() if t.startswith("Aktualisiert: ")), ""); check("Zeitpunkt der Aktualisierung sichtbar", re.match(r"Aktualisiert: \d\d:\d\d Uhr · (gerade eben|vor \d+ Min\.)", a), a)
+for _ in range(60):
+    if "vor " in a: break
+    wait(3); a = next((t for t, d, b in nodes() if t.startswith("Aktualisiert: ")), a)
+check("Zeitangabe läuft von selbst mit", "vor " in a, a); tap("Aktualisiert: ", exact=False); check("Antippen aktualisiert", until("gerade eben", 60)); shot("03b_aktualisiert")
 yh = yd = None; row = ""
 for i in range(3):
     ns = nodes(); a = [c[1] for t, d, c in ns if t == "Stündliche Vorhersage"]; b = [c[1] for t, d, c in ns if t == "5-Tage-Vorhersage"]

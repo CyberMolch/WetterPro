@@ -44,5 +44,7 @@ object Dates {
     fun stamp(t: Long, zone: String = ZoneId.systemDefault().id): String { val z = ZoneId.of(zone); val d = Instant.ofEpochSecond(t).atZone(z); return when (LocalDate.now(z).toEpochDay() - d.toLocalDate().toEpochDay()) { 0L -> "Heute, ${hm.format(d)} Uhr"; 1L -> "Gestern, ${hm.format(d)} Uhr"; -1L -> "Morgen, ${hm.format(d)} Uhr"; else -> HM.format(d) + " Uhr" } }
     /** Für Satzmitte: „bis heute, 10:00 Uhr“ */
     fun until(t: Long, zone: String) = stamp(t, zone).replaceFirstChar { it.lowercase() }
-    fun ago(ms: Long): String { val m = (System.currentTimeMillis() - ms) / 60000; return when { m < 1 -> "gerade eben"; m < 60 -> "vor $m Min."; m < 1440 -> "vor ${m / 60} Std."; else -> "vor ${m / 1440} Tagen" } }
+    /** Zeitpunkt der letzten Aktualisierung in der Uhrzeit des Geräts: „12:38 Uhr“, „gestern, 22:10 Uhr“ oder „14.12., 22:10 Uhr“. */
+    fun stamp(ms: Long, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): String { val t = Instant.ofEpochMilli(ms).atZone(zone); val d = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().toEpochDay() - t.toLocalDate().toEpochDay(); return (if (d == 1L) "gestern, ${hm.format(t)}" else if (d > 1) HM.format(t) else hm.format(t)) + " Uhr" }
+    fun ago(ms: Long, now: Long = System.currentTimeMillis()): String { val m = (now - ms) / 60000; return when { m < 1 -> "gerade eben"; m < 60 -> "vor $m Min."; m < 1440 -> "vor ${m / 60} Std."; else -> if (m < 2880) "vor 1 Tag" else "vor ${m / 1440} Tagen" } }
 }

@@ -40,6 +40,10 @@ class CoreTest {
         for (m in 1..12) { assertEquals("Pollen $m", m in 2..10, Seasons.pollen(d(m), 52.5)); assertEquals("Schnee $m", m >= 11 || m <= 3, Seasons.snow(d(m), 52.5)); assertTrue(Seasons.pollen(d(m), 52.5) || Seasons.snow(d(m), 52.5)) }
         assertFalse(Seasons.pollen(d(1, 31), 52.5)); assertTrue(Seasons.pollen(d(2, 1), 52.5)); assertTrue(Seasons.pollen(d(10, 31), 52.5)); assertFalse(Seasons.pollen(d(11, 1), 52.5)); assertFalse(Seasons.snow(d(4, 1), 52.5))
         assertTrue(Seasons.snow(d(7), -33.9)); assertFalse(Seasons.snow(d(1), -33.9)); assertTrue(Seasons.pollen(d(1), -33.9)) }
+    @Test fun aktualisiertAnzeige() { val z = java.time.ZoneId.of("Europe/Berlin"); fun ms(d: Int, h: Int, m: Int) = java.time.ZonedDateTime.of(2026, 12, d, h, m, 0, 0, z).toInstant().toEpochMilli()
+        val now = ms(16, 13, 3)
+        assertEquals("12:38 Uhr", Dates.stamp(ms(16, 12, 38), now, z)); assertEquals("gestern, 22:10 Uhr", Dates.stamp(ms(15, 22, 10), now, z)); assertEquals("14.12., 22:10 Uhr", Dates.stamp(ms(14, 22, 10), now, z))
+        assertEquals("gerade eben", Dates.ago(now - 30_000, now)); assertEquals("vor 25 Min.", Dates.ago(ms(16, 12, 38), now)); assertEquals("vor 14 Std.", Dates.ago(ms(15, 22, 10), now)); assertEquals("vor 1 Tag", Dates.ago(ms(15, 10, 0), now)); assertEquals("vor 2 Tagen", Dates.ago(ms(14, 10, 0), now)) }
     @Test fun mercator() { assertEquals(52.5, Merc.lat(Merc.y(52.5)), 1e-9); assertEquals(13.4, Merc.lon(Merc.x(13.4)), 1e-9) }
     @Test fun windrichtung() { assertEquals("SW", Meteo.dir(225.0)); assertEquals("N", Meteo.dir(359.0)) }
 

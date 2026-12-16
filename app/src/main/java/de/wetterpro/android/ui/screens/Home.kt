@@ -4,6 +4,11 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,9 +46,12 @@ fun Snow.dayDepth(d: Long) = forecast.firstOrNull { it.epochDay == d }?.depth
 @Composable
 fun HomeScreen(st: AppState, load: LoadState, vm: MainViewModel, go: (String) -> Unit) {
     val w = st.data.weather; val f = remember(st.settings) { Fmt(st.settings) }; val c = LocalWp.current; val spec = sceneOf(w, st.settings.dynamicBackground); val ch = LocalChrome.current
-    Page(spec.scene.res, 398.dp, { BrandBar(Color(0xFF22A6FF)) }, dim = if (spec.night && spec.scene !in listOf(Scene.NIGHT, Scene.NIGHT_CLOUDY, Scene.SUNRISE, Scene.SUNSET)) .45f else 0f, effects = { SceneEffects(spec, ch.effects, wind = w?.current?.wind, windDir = w?.current?.windDir) }, focusY = 1f, onRefresh = { vm.refresh(true) }, refreshing = load.loading) {
+    Page(spec.scene.res, 416.dp, { BrandBar(Color(0xFF22A6FF)) }, dim = if (spec.night && spec.scene !in listOf(Scene.NIGHT, Scene.NIGHT_CLOUDY, Scene.SUNRISE, Scene.SUNSET)) .45f else 0f, effects = { SceneEffects(spec, ch.effects, wind = w?.current?.wind, windDir = w?.current?.windDir) }, focusY = 1f, onRefresh = { vm.refresh(true) }, refreshing = load.loading) {
         val zone = w?.zone ?: java.time.ZoneId.systemDefault().id
+        Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { PlacePicker() }; Spacer(Modifier.width(8.dp)); Ic(R.drawable.ic_calendar, OnScene, 21.dp); Spacer(Modifier.width(8.dp)); val t = Dates.today(zone); Text("${Dates.wday(t)}, ${Dates.short(t)}", style = T.bodyLarge, color = OnScene, maxLines = 1) }
+        if (w != null || load.loading) UpdatedLine(w, load.loading) { vm.refresh(true) }
+        }
         Hero(st, f, ch.effects)
         Banners(st, load, go)
         if (w == null) { if (!load.loading) EmptyCard("Noch keine Wetterdaten", load.errors.firstOrNull() ?: "Die Wetterdaten für ${st.place?.name ?: "diesen Ort"} wurden noch nicht geladen.", action = "Erneut laden") { vm.refresh(true) } else { Glass(Modifier.fillMaxWidth().height(96.dp).shimmer()) { Box(Modifier.fillMaxSize(), Alignment.Center) { Text("Wetterdaten werden geladen …", style = T.bodyLarge, color = c.sub) } }; repeat(2) { Glass(Modifier.fillMaxWidth().height(150.dp).shimmer()) {} } }; return@Page }
@@ -60,6 +68,19 @@ fun HomeScreen(st: AppState, load: LoadState, vm: MainViewModel, go: (String) ->
         if (HomeCard.MOUNTAIN in st.settings.home) st.data.snow?.let { MountainCard(it, f) { go("snow") } }
         Footer(st, w)
     }
+}
+
+/** Aktuelle Zeit, die sich alle 15 Sekunden und sofort bei Rückkehr in die App erneuert; ruht im Hintergrund. */
+@Composable
+fun rememberNow(): Long { val o = LocalLifecycleOwner.current; var now by remember { mutableLongStateOf(System.currentTimeMillis()) }; LaunchedEffect(o) { o.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { now = System.currentTimeMillis(); delay(15_000) } } }; return now }
+
+/** Zeigt, wann die Wetterdaten zuletzt geladen wurden. Antippen lädt neu. */
+@Composable
+fun UpdatedLine(w: Weather?, loading: Boolean, onRefresh: () -> Unit) { val tick = rememberNow(); val ms = w?.fetchedAt; val now = maxOf(tick, ms ?: 0L); val clock = LocalTime.current; val fx = LocalChrome.current.effects
+    val old = ms != null && now - ms > 3 * 3600_000L; val col = if (old && !loading) Color(0xFFFFC56B) else OnSceneSub
+    val text = if (loading) "Wird aktualisiert …" else "Aktualisiert: ${Dates.stamp(ms ?: 0L, now)} · ${Dates.ago(ms ?: 0L, now)}"
+    Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = !loading, role = Role.Button, onClickLabel = "Jetzt aktualisieren", onClick = onRefresh).padding(horizontal = 4.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Ic(R.drawable.ic_refresh_cw, col, 15.dp, modifier = if (loading && fx) Modifier.graphicsLayer { rotationZ = clock.value * 300f % 360f } else Modifier); Spacer(Modifier.width(7.dp)); Text(text, style = T.bodySmall, color = col, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 @Composable
@@ -167,4 +188,4 @@ fun MountainCard(s: Snow, f: Fmt, onClick: () -> Unit) { val c = LocalWp.current
 }
 
 @Composable
-fun Footer(st: AppState, w: Weather) { val c = LocalWp.current; Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text("Aktualisiert ${Dates.ago(w.fetchedAt)} · ${providerName(w.provider)}", style = T.bodySmall, color = c.sub); Text("Daten: Open-Meteo, DWD, CAMS (CC BY 4.0)", style = T.labelSmall, color = c.sub.copy(alpha = .8f)) } }
+fun Footer(st: AppState, w: Weather) { val c = LocalWp.current; val now = maxOf(rememberNow(), w.fetchedAt); Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text("Aktualisiert ${Dates.ago(w.fetchedAt, now)} · ${providerName(w.provider)}", style = T.bodySmall, color = c.sub); Text("Daten: Open-Meteo, DWD, CAMS (CC BY 4.0)", style = T.labelSmall, color = c.sub.copy(alpha = .8f)) } }
