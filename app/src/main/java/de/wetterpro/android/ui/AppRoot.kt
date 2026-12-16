@@ -64,7 +64,13 @@ private fun WithMessages(vm: MainViewModel, bottom: androidx.compose.ui.unit.Dp,
 @Composable
 private fun Main(vm: MainViewModel, st: AppState, load: LoadState, fx: Boolean, route: String?, onRoute: () -> Unit) {
     val nav = rememberNavController(); val scope = rememberCoroutineScope(); val drawer = rememberDrawerState(DrawerValue.Closed); val entry by nav.currentBackStackEntryAsState(); val cur = entry?.destination?.route ?: "home"; var full by rememberSaveable { mutableStateOf(false) }; var barH by remember { mutableStateOf(84.dp) }; val den = LocalDensity.current
-    fun go(r: String) { if (TABS.any { it.route == r }) nav.navigate(r) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } else nav.navigate(r) { launchSingleTop = true } }
+    fun go(r: String) { if (TABS.any { it.route == r }) {
+            // Tipp auf den aktiven Bereich führt immer zu dessen Übersicht zurück; „Mehr“ öffnet nie eine alte Unterseite
+            val here = nav.currentDestination?.route; if (here == r) return
+            val same = PARENT[here] == r || r == "more" || r == "home"
+            if (same && nav.popBackStack(r, false)) return
+            nav.navigate(r) { popUpTo(nav.graph.findStartDestination().id) { saveState = !same }; launchSingleTop = true; restoreState = !same }
+        } else nav.navigate(r) { launchSingleTop = true } }
     LaunchedEffect(route) { if (route != null) { go(route); onRoute() } }
     LaunchedEffect(cur) { if (cur != "radar" && cur != "maps") full = false }
     BackHandler(full) { full = false }; BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }

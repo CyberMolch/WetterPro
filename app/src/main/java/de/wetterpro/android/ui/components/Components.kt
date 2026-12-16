@@ -60,6 +60,13 @@ fun Glass(modifier: Modifier = Modifier, shape: Shape = CardShape, onClick: (() 
 @Composable
 fun Dense(max: Float = 1.15f, content: @Composable () -> Unit) { val d = LocalDensity.current; CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale.coerceAtMost(max)), content = content) }
 
+/**
+ * Passt dichte Bereiche an schmale Displays und große Schrift an, damit Werte nie ohne Einheit abgeschnitten werden:
+ * [base] = Breite, ab der alles normal passt. Der Inhalt erfährt über den Parameter, ob er kompakt zeichnen soll.
+ */
+@Composable
+fun Fit(base: Dp, max: Float = 1.15f, min: Float = .80f, content: @Composable (compact: Boolean) -> Unit) = BoxWithConstraints { val d = LocalDensity.current; val fs = d.fontScale.coerceAtMost(max); val k = (maxWidth / (base * fs)); CompositionLocalProvider(LocalDensity provides Density(d.density * k.coerceIn(min, 1f), fs)) { content(k < .97f) } }
+
 @Composable
 fun SectionHead(title: String, @DrawableRes icon: Int? = null, action: String? = null, tint: Color = LocalWp.current.text, onClick: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClickLabel = action ?: "Öffnen", onClick = onClick) else Modifier).heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -77,10 +84,11 @@ fun HLine(modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().height(1.
 
 @Composable
 fun Logo(accent: Color, italic: Boolean = false) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "WetterPro" }) {
+    val d0 = LocalDensity.current; val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 380
+    CompositionLocalProvider(LocalDensity provides Density(d0.density * if (narrow) .80f else 1f, d0.fontScale)) { Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "WetterPro" }) {
         Image(painterResource(R.drawable.ic_logo), null, Modifier.size(42.dp, 31.dp)); Spacer(Modifier.width(7.dp))
         Dense(1f) { Text(buildAnnotatedString { append("Wetter"); withStyle(SpanStyle(color = accent, fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal)) { append("Pro") } }, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, color = OnScene, maxLines = 1) }
-    }
+    } }
 }
 
 @Composable
@@ -134,9 +142,9 @@ fun Page(@DrawableRes scene: Int, sceneHeight: Dp, top: @Composable () -> Unit, 
 }
 
 @Composable
-fun PageTitle(@DrawableRes icon: Int, title: String, sub: String, tint: Color, trailing: (@Composable () -> Unit)? = null) = Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-    Ic(icon, tint, 42.dp); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(title, style = T.headlineMedium, color = OnScene, modifier = Modifier.semantics { heading() }); Text(sub, style = T.bodyMedium, color = OnSceneSub) }; if (trailing != null) { Spacer(Modifier.width(8.dp)); Box(Modifier.widthIn(max = 150.dp)) { trailing() } }
-}
+fun PageTitle(@DrawableRes icon: Int, title: String, sub: String, tint: Color, trailing: (@Composable () -> Unit)? = null) = BoxWithConstraints(Modifier.fillMaxWidth()) { val stack = trailing != null && maxWidth / LocalDensity.current.fontScale < 350.dp; Column { if (stack) trailing?.invoke(); Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Ic(icon, tint, 42.dp); Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(title, style = T.headlineMedium, color = OnScene, modifier = Modifier.semantics { heading() }); Text(sub, style = T.bodyMedium, color = OnSceneSub) }; if (trailing != null && !stack) { Spacer(Modifier.width(8.dp)); Box(Modifier.widthIn(max = 150.dp)) { trailing() } }
+} } }
 
 @Composable
 fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, accent: Color = LocalWp.current.blue, onClick: () -> Unit) { val c = LocalWp.current; val sh = RoundedCornerShape(11.dp)
@@ -146,6 +154,13 @@ fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, @Drawab
 @Composable
 fun <X> ChipRow(items: List<X>, sel: X, label: (X) -> String, icon: (X) -> Int? = { null }, onPick: (X) -> Unit) = FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { items.forEach { Chip(label(it), it == sel, Modifier.weight(1f, true), icon(it)) { onPick(it) } } }
 
+/** Schieberegler der Vorlage: runder weißer Knopf, schmale Leiste. */
+@Composable
+fun WpSlider(value: Float, onChange: (Float) -> Unit, range: ClosedFloatingPointRange<Float>, steps: Int, color: Color, modifier: Modifier = Modifier, enabled: Boolean = true) { val c = LocalWp.current
+    val col = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = color, inactiveTrackColor = c.divider, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)
+    Slider(value, onChange, modifier, enabled = enabled, valueRange = range, steps = steps, colors = col, thumb = { Box(Modifier.size(20.dp).clip(CircleShape).background(Color.White).border(if (c.light) 1.5.dp else 0.dp, if (c.light) color else Color.Transparent, CircleShape)) },
+        track = { SliderDefaults.Track(it, Modifier.height(5.dp), colors = col, enabled = enabled, drawStopIndicator = null, drawTick = { _, _ -> }, thumbTrackGapSize = 0.dp, trackInsideCornerSize = 0.dp) })
+}
 @Composable
 fun SwitchRow(@DrawableRes icon: Int, title: String, on: Boolean, sub: String? = null, enabled: Boolean = true, onChange: (Boolean) -> Unit) { val c = LocalWp.current
     Row(Modifier.fillMaxWidth().toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = onChange).heightIn(min = 50.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) { Ic(icon, c.text, 22.dp); Spacer(Modifier.width(14.dp)); Column(Modifier.weight(1f)) { Text(title, style = T.bodyLarge, color = c.text); if (sub != null) Text(sub, style = T.bodySmall, color = c.sub) }; Spacer(Modifier.width(10.dp))

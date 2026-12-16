@@ -49,7 +49,7 @@ fun HomeScreen(st: AppState, load: LoadState, vm: MainViewModel, go: (String) ->
         if (w == null) { if (!load.loading) EmptyCard("Noch keine Wetterdaten", load.errors.firstOrNull() ?: "Die Wetterdaten für ${st.place?.name ?: "diesen Ort"} wurden noch nicht geladen.", action = "Erneut laden") { vm.refresh(true) } else Glass(Modifier.fillMaxWidth().height(120.dp)) { Box(Modifier.fillMaxSize(), Alignment.Center) { Text("Wetterdaten werden geladen …", style = T.bodyLarge, color = c.sub) } }; return@Page }
         MetricStrip(w, f, HomeCard.UV in st.settings.home) { go("details") }
         val showP = HomeCard.POLLEN in st.settings.home; val showS = HomeCard.SNOW in st.settings.home
-        if (showP || showS) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) { if (showP) PollenCard(st, Modifier.weight(1f).fillMaxHeight()) { go("pollen") }; if (showS) SnowCard(st, f, Modifier.weight(1f).fillMaxHeight()) { go("snow") } }
+        if (showP || showS) Fit(370.dp, min = .78f) { tight -> Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) { if (showP) PollenCard(st, tight, Modifier.weight(1f).fillMaxHeight()) { go("pollen") }; if (showS) SnowCard(st, f, tight, Modifier.weight(1f).fillMaxHeight()) { go("snow") } } }
         FiveDays(st, w, f, go)
         if (HomeCard.HOURLY in st.settings.home) HourlyCard(w, f) { go("hourly") }
         if (HomeCard.DETAILS in st.settings.home) DetailGrid(st, w, f) { go("details") }
@@ -65,8 +65,8 @@ fun HomeScreen(st: AppState, load: LoadState, vm: MainViewModel, go: (String) ->
 @Composable
 private fun Hero(st: AppState, f: Fmt, animate: Boolean) { val w = st.data.weather; val cur = w?.current; val day = w?.days?.firstOrNull { it.epochDay == Dates.today(w.zone) }
     BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 190.dp)) {
-        val art = (maxWidth * .50f).coerceIn(150.dp, 230.dp)
-        if (cur != null) HeroArt(cur.cond, cur.isDay, animate, Modifier.align(Alignment.TopCenter).offset(x = art * .18f, y = 0.dp), art)
+        val narrow = maxWidth / androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtMost(1.1f) < 350.dp; val art = (maxWidth * if (narrow) .40f else .45f).coerceIn(110.dp, 240.dp)
+        if (cur != null) HeroArt(cur.cond, cur.isDay, animate, Modifier.align(Alignment.TopCenter).offset(x = if (narrow) 14.dp else 4.dp, y = if (narrow) (-8).dp else 2.dp), art)
         Column(Modifier.align(Alignment.TopStart).padding(start = 4.dp).clearAndSetSemantics { if (cur != null) contentDescription = "Aktuell ${f.tUnit(cur.temp)}, ${cur.cond.label(cur.isDay)}, gefühlt ${f.tUnit(cur.feels)}, Höchstwert ${f.t(day?.tMax)}, Tiefstwert ${f.t(day?.tMin)}" }) {
             Dense(1.1f) { Text(f.t(cur?.temp), style = T.displayLarge, color = OnScene, maxLines = 1) }
             Text(cur?.cond?.label(cur.isDay) ?: "–", style = T.titleLarge, color = OnScene); Spacer(Modifier.height(2.dp))
@@ -93,20 +93,20 @@ fun providerName(id: String) = when (id) { "dwd-icon" -> "DWD ICON"; "brightsky"
 @Composable
 private fun MetricStrip(w: Weather, f: Fmt, uv: Boolean, onClick: () -> Unit) { val c = LocalWp.current; val h = w.current; val d = w.days.firstOrNull { it.epochDay == Dates.today(w.zone) }
     val items = buildList { add(Triple(R.drawable.ic_wind, f.wind(h.wind), Meteo.dir(h.windDir) ?: NA)); add(Triple(R.drawable.ic_umbrella, f.pct(h.precipProb ?: d?.precipProb), "Regen")); if (uv) add(Triple(R.drawable.ic_sun, if (h.uv == null) NA else "UV ${f.uv(h.uv)}", if (h.uv == null) "UV-Index" else Meteo.uvLabel(h.uv))) else add(Triple(R.drawable.ic_droplet, f.pct(h.humidity), "Feuchte")); add(Triple(R.drawable.ic_gauge, f.press(h.pressure), "Luftdruck")) }
-    Glass(Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(horizontal = 8.dp, vertical = 13.dp)) { Dense { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { items.forEachIndexed { i, (ic, a, b) -> if (i > 0) VLine(32.dp); Row(Modifier.weight(if (i == 3) 1.22f else if (i == 0) 1.1f else 1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) { Ic(ic, if (c.light) c.blue else Color(0xFFD7E6FA), 25.dp); Spacer(Modifier.width(6.dp)); Column { Text(a, fontSize = 12.5.sp, style = T.titleSmall, color = c.text, maxLines = 1); Text(b, style = T.labelSmall, color = c.sub, maxLines = 1) } } } } } }
+    Glass(Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(horizontal = 8.dp, vertical = 13.dp)) { Fit(362.dp, min = .74f) { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { items.forEachIndexed { i, (ic, a, b) -> if (i > 0) VLine(32.dp); Row(Modifier.weight(if (i == 3) 1.22f else if (i == 0) 1.1f else 1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) { Ic(ic, if (c.light) c.blue else Color(0xFFD7E6FA), 25.dp); Spacer(Modifier.width(6.dp)); Column { Text(a, fontSize = 12.5.sp, style = T.titleSmall, color = c.text, maxLines = 1); Text(b, style = T.labelSmall, color = c.sub, maxLines = 1) } } } } } }
 }
 
 @Composable
-private fun PollenCard(st: AppState, m: Modifier, onClick: () -> Unit) { val c = LocalWp.current; val p = st.data.pollen; val v = p?.today(st.data.weather?.zone ?: "Europe/Berlin", st.settings.pollenTypes)
-    Glass(m, onClick = onClick, padding = PaddingValues(12.dp)) { Row { Ic(R.drawable.ic_leaf, v?.level?.color ?: c.sub, 32.dp, modifier = Modifier.padding(top = 4.dp)); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text("Pollenbelastung", style = T.labelMedium, color = c.sub, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(v?.level?.de ?: if (p == null) "…" else NA, style = T.headlineSmall, color = c.text, maxLines = 1) }; Ic(R.drawable.ic_info, c.sub, 18.dp) }
+private fun PollenCard(st: AppState, tight: Boolean, m: Modifier, onClick: () -> Unit) { val c = LocalWp.current; val p = st.data.pollen; val v = p?.today(st.data.weather?.zone ?: "Europe/Berlin", st.settings.pollenTypes)
+    Glass(m, onClick = onClick, padding = PaddingValues(12.dp)) { Row { Ic(R.drawable.ic_leaf, v?.level?.color ?: c.sub, 32.dp, modifier = Modifier.padding(top = 4.dp)); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text("Pollenbelastung", style = T.labelMedium, color = c.sub, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(v?.level?.de ?: if (p == null) "…" else NA, style = T.headlineSmall, color = c.text, maxLines = 1) }; if (!tight) Ic(R.drawable.ic_info, c.sub, 18.dp) }
         Spacer(Modifier.weight(1f).heightIn(min = 8.dp)); ScaleBar(v?.pos(), PollenScale, "Pollenskala: ${v?.level?.de ?: "nicht verfügbar"}") }
 }
 
 @Composable
-private fun SnowCard(st: AppState, f: Fmt, m: Modifier, onClick: () -> Unit) { val s = st.data.snow; val (d, measured) = s?.shown() ?: (null to false); val c = LocalWp.current
+private fun SnowCard(st: AppState, f: Fmt, tight: Boolean, m: Modifier, onClick: () -> Unit) { val s = st.data.snow; val (d, measured) = s?.shown() ?: (null to false); val c = LocalWp.current
     Box(m.clip(CardShape).background(c.card).border(1.dp, c.border, CardShape).clickable(role = Role.Button, onClick = onClick)) {
         Image(painterResource(R.drawable.bg_winter), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = BiasAlign(.6f, .78f)); Box(Modifier.matchParentSize().background(Brush.horizontalGradient(listOf(Color(0xF01B4676), Color(0xA01C4A80), Color(0x331C4A80)))))
-        Column(Modifier.padding(12.dp).heightIn(min = 84.dp)) { Row { Ic(R.drawable.ic_snowflake, Color(0xFF8FE8FF), 34.dp, modifier = Modifier.padding(top = 4.dp)); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text("Schneehöhe", style = T.labelMedium, color = Color(0xFFDCEBFB), maxLines = 1); Text(if (s == null) "…" else f.snow(d), style = T.headlineSmall, color = Color.White, maxLines = 1) }; Ic(R.drawable.ic_info, Color(0xFFDCEBFB), 18.dp) }
+        Column(Modifier.padding(12.dp).heightIn(min = 84.dp)) { Row { Ic(R.drawable.ic_snowflake, Color(0xFF8FE8FF), 34.dp, modifier = Modifier.padding(top = 4.dp)); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { Text("Schneehöhe", style = T.labelMedium, color = Color(0xFFDCEBFB), maxLines = 1); Text(if (s == null) "…" else f.snow(d), style = T.headlineSmall, color = Color.White, maxLines = 1) }; if (!tight) Ic(R.drawable.ic_info, Color(0xFFDCEBFB), 18.dp) }
             Spacer(Modifier.weight(1f)); if (s != null) Text(if (d == null) "keine Daten" else if (measured) "gemessen" else "Modellwert", style = T.labelSmall, color = Color(0xFFDCEBFB)) }
     }
 }
@@ -116,15 +116,15 @@ private fun BiasAlign(h: Float, v: Float) = androidx.compose.ui.BiasAlignment(h,
 fun FiveDays(st: AppState, w: Weather, f: Fmt, go: (String) -> Unit, title: String = "5-Tage-Vorhersage") { val c = LocalWp.current; val t = Dates.today(w.zone); val days = w.days.filter { it.epochDay >= t }.take(FORECAST_DAYS)
     Glass(Modifier.fillMaxWidth(), padding = PaddingValues(0.dp)) {
         Box(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) { SectionHead(title, action = "Details") { go("forecast") } }
-        Dense { days.forEach { d -> val po = st.data.pollen?.let { p -> p.days.indexOfFirst { it.epochDay == d.epochDay }.takeIf { it >= 0 }?.let { p.overall(it, st.settings.pollenTypes) } }; val sn = st.data.snow?.dayDepth(d.epochDay); HLine()
+        Fit(384.dp) { tight -> Column { days.forEach { d -> val po = st.data.pollen?.let { p -> p.days.indexOfFirst { it.epochDay == d.epochDay }.takeIf { it >= 0 }?.let { p.overall(it, st.settings.pollenTypes) } }; val sn = st.data.snow?.dayDepth(d.epochDay); HLine()
             Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Tagesprognose öffnen") { go("day/${d.epochDay}") }.semantics(true) { contentDescription = "${Dates.wdayLong(d.epochDay)}, ${d.cond.label(true)}, ${f.t(d.tMin)} bis ${f.t(d.tMax)}, Regen ${f.pct(d.precipProb)}, ${f.rain(d.precip)}, Wind ${f.wind(d.wind)} ${Meteo.dir(d.windDir) ?: ""}, Pollen ${po?.level?.de ?: "nicht verfügbar"}, Schneehöhe ${f.snow(sn)}" }.padding(start = 12.dp, end = 6.dp, top = 7.dp, bottom = 7.dp).clearSem(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1.12f)) { Text(if (d.epochDay == t) "Heute" else Dates.wday(d.epochDay), style = T.titleSmall, color = c.text, maxLines = 1); Text(Dates.short(d.epochDay), style = T.labelSmall, color = c.sub, maxLines = 1) }
-                Img(wxIcon(d.cond), 36.dp); Text("${f.t(d.tMin)} / ${f.t(d.tMax)}", Modifier.weight(1.62f), style = T.labelLarge, color = c.text, textAlign = TextAlign.Center, maxLines = 1)
-                Row(Modifier.weight(1.66f), verticalAlignment = Alignment.CenterVertically) { Ic(R.drawable.ic_umbrella, if (c.light) c.blue else Color(0xFF86CFFF), 17.dp); Spacer(Modifier.width(3.dp)); Column { Text(f.pct(d.precipProb), style = T.labelSmall, color = c.text, maxLines = 1); Text(f.rain(d.precip), style = T.labelSmall, color = c.sub, maxLines = 1) } }; VLine(30.dp); Spacer(Modifier.width(5.dp))
-                Row(Modifier.weight(1.62f), verticalAlignment = Alignment.CenterVertically) { Ic(R.drawable.ic_wind, c.sub, 17.dp); Spacer(Modifier.width(4.dp)); Column { Text(f.wind(d.wind), style = T.labelSmall, color = c.text, maxLines = 1); Text(Meteo.dir(d.windDir) ?: NA, style = T.labelSmall, color = c.sub) } }; VLine(30.dp)
-                Column(Modifier.weight(1.15f), horizontalAlignment = Alignment.CenterHorizontally) { Ic(R.drawable.ic_leaf, po?.level?.color ?: c.sub, 17.dp); Text(po?.level?.de ?: NA, style = T.labelSmall, color = if (po == null) c.sub else c.text, maxLines = 1) }; VLine(30.dp)
+                Img(wxIcon(d.cond), if (tight) 31.dp else 36.dp); Text(if (tight) "${f.t(d.tMin)}/${f.t(d.tMax)}" else "${f.t(d.tMin)} / ${f.t(d.tMax)}", Modifier.weight(1.62f), style = T.labelLarge, color = c.text, textAlign = TextAlign.Center, maxLines = 1)
+                Row(Modifier.weight(1.66f), verticalAlignment = Alignment.CenterVertically) { if (!tight) { Ic(R.drawable.ic_umbrella, if (c.light) c.blue else Color(0xFF86CFFF), 17.dp); Spacer(Modifier.width(3.dp)) }; ; Column { Text(f.pct(d.precipProb), style = T.labelSmall, color = if (tight && !c.light) Color(0xFF9FD8FF) else c.text, maxLines = 1); Text(f.rain(d.precip), style = T.labelSmall, color = c.sub, maxLines = 1) } }; VLine(30.dp); Spacer(Modifier.width(if (tight) 3.dp else 5.dp))
+                Row(Modifier.weight(1.62f), verticalAlignment = Alignment.CenterVertically) { if (!tight) { Ic(R.drawable.ic_wind, c.sub, 17.dp); Spacer(Modifier.width(4.dp)) }; Column { Text(f.wind(d.wind), style = T.labelSmall, color = c.text, maxLines = 1); Text(Meteo.dir(d.windDir) ?: NA, style = T.labelSmall, color = c.sub) } }; VLine(30.dp)
+                Column(Modifier.weight(1.15f), horizontalAlignment = Alignment.CenterHorizontally) { Ic(R.drawable.ic_leaf, po?.level?.color ?: c.sub, 17.dp); Text(po?.level?.de ?: NA, style = T.labelSmall.copy(lineHeight = 12.sp), color = if (po == null) c.sub else c.text, maxLines = 2, textAlign = TextAlign.Center) }; VLine(30.dp)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Ic(R.drawable.ic_snowflake, c.cyan, 17.dp); Text(f.snow(sn), style = T.labelSmall, color = if (sn == null) c.sub else c.text, maxLines = 1) }
-            } } }
+            } } } }
     }
 }
 private fun Modifier.clearSem() = this
@@ -145,7 +145,7 @@ private fun DetailGrid(st: AppState, w: Weather, f: Fmt, onClick: () -> Unit) { 
 @Composable
 fun ImageCard(title: String, sub: String, img: Int, icon: Int, m: Modifier, selected: Boolean = false, onClick: () -> Unit) = Box(m.height(118.dp).clip(CardShape).border(if (selected) 2.dp else 1.dp, if (selected) androidx.compose.ui.graphics.SolidColor(Color(0xFF38B0FF)) else LocalWp.current.border, CardShape).clickable(role = Role.Button, onClick = onClick)) {
     Image(painterResource(img), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop); Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22050F20), Color(0xD9050F20)))))
-    Row(Modifier.align(Alignment.BottomStart).padding(12.dp), verticalAlignment = Alignment.CenterVertically) { Ic(icon, Color.White, 22.dp); Spacer(Modifier.width(9.dp)); Column { Text(title, style = T.titleSmall, color = Color.White); Text(sub, style = T.labelSmall, color = Color(0xFFDCE6F4), maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+    Row(Modifier.align(Alignment.BottomStart).padding(12.dp), verticalAlignment = Alignment.CenterVertically) { Ic(icon, Color.White, 22.dp); Spacer(Modifier.width(9.dp)); Column { Text(title, style = T.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(sub, style = T.labelSmall, color = Color(0xFFDCE6F4), maxLines = 1, overflow = TextOverflow.Ellipsis) } }
     if (selected) Box(Modifier.align(Alignment.TopEnd).padding(10.dp).clip(RoundedCornerShape(50)).background(Color(0xFF1597FF)).padding(4.dp)) { Ic(R.drawable.ic_check, Color.White, 15.dp, "Ausgewählt") }
 }
 
@@ -158,8 +158,8 @@ private fun MiniRadar(st: AppState, m: Modifier, onClick: () -> Unit) { val p = 
 
 @Composable
 fun MountainCard(s: Snow, f: Fmt, onClick: () -> Unit) { val c = LocalWp.current
-    Glass(Modifier.fillMaxWidth(), onClick = onClick) { SectionHead("Bergwetter", R.drawable.ic_mountain_snow); Spacer(Modifier.height(8.dp)); Row(Modifier.fillMaxWidth()) {
-        listOf(Triple("Nullgrad ab", f.alt(s.freezingLevel), null), Triple("Schnee ab", f.alt(s.snowLine), if (s.snowLineEstimated) "geschätzt" else null), Triple("Höhe ${f.alt(s.h850)}", f.tUnit(s.t850), s.w850?.let { "Wind ${f.wind(it)}" }), Triple("Höhe ${f.alt(s.h700)}", f.tUnit(s.t700), s.w700?.let { "Wind ${f.wind(it)}" })).forEach { (a, b, d) -> Column(Modifier.weight(1f).padding(end = 4.dp)) { Dense { Text(a, style = T.labelSmall, color = c.sub, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(b, style = T.titleSmall, color = c.text, maxLines = 1); if (d != null) Text(d, style = T.labelSmall, color = c.sub, maxLines = 1) } } } }
+    Glass(Modifier.fillMaxWidth(), onClick = onClick) { SectionHead("Bergwetter", R.drawable.ic_mountain_snow); Spacer(Modifier.height(8.dp)); Fit(350.dp, min = .76f) { Row(Modifier.fillMaxWidth()) {
+        listOf(Triple("Nullgrad ab", f.alt(s.freezingLevel), null), Triple("Schnee ab", f.alt(s.snowLine), if (s.snowLineEstimated) "geschätzt" else null), Triple("Höhe ${f.alt(s.h850)}", f.tUnit(s.t850), s.w850?.let { "Wind ${f.wind(it)}" }), Triple("Höhe ${f.alt(s.h700)}", f.tUnit(s.t700), s.w700?.let { "Wind ${f.wind(it)}" })).forEach { (a, b, d) -> Column(Modifier.weight(1f).padding(end = 4.dp)) { Dense { Text(a, style = T.labelSmall, color = c.sub, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(b, style = T.titleSmall, color = c.text, maxLines = 1); if (d != null) Text(d, style = T.labelSmall, color = c.sub, maxLines = 1) } } } } }
         Spacer(Modifier.height(6.dp)); Text("Modellwerte für die freie Atmosphäre über deinem Ort", style = T.labelSmall, color = c.sub) }
 }
 

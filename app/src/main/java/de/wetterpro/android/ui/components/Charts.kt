@@ -46,7 +46,7 @@ fun LineChart(values: List<Double?>, color: Color, height: Dp, modifier: Modifie
     var lo = if (floorZero) 0.0 else floor(((all.min() + all.max()) / 2 - unit * grid / 2) / unit) * unit; if (lo + unit * grid < all.max()) lo += unit; if (!floorZero && lo > all.min()) lo = floor(all.min() / unit) * unit; val hi = maxOf(lo + unit * grid, ceil(all.max()))
     val w = if (step != null) Modifier.width(step * values.size) else Modifier.fillMaxWidth()
     Canvas(modifier.then(w).height(height).semantics { contentDescription = desc }.then(if (onSelect != null) Modifier.pointerInput(values.size) { detectTapGestures { o -> onSelect((o.x / (size.width / values.size.toFloat())).toInt().coerceIn(0, values.lastIndex)) } } else Modifier)) {
-        val left = if (axis) 44.dp.toPx() else 0f; val bottom = if (xLabels != null) 22.dp.toPx() else 8.dp.toPx(); val top = 14.dp.toPx(); val h = size.height - top - bottom; val cw = (size.width - left) / values.size
+        val left = if (axis) (0..grid).maxOf { tm.measure(label(lo + (hi - lo) * it / grid), st).size.width } + 12.dp.toPx() else 0f; val bottom = if (xLabels != null) 22.dp.toPx() else 8.dp.toPx(); val top = 14.dp.toPx(); val h = size.height - top - bottom; val cw = (size.width - left) / values.size
         fun y(v: Double) = (top + h * (1 - (v - lo) / (hi - lo))).toFloat()
         fun x(i: Int) = left + cw * (i + .5f)
         for (g in 0..grid) { val v = lo + (hi - lo) * g / grid; val yy = y(v); drawLine(c.divider, Offset(left, yy), Offset(size.width, yy), 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f))); if (axis) { val t = tm.measure(label(v), st); drawText(t, topLeft = Offset(left - t.size.width - 8.dp.toPx(), yy - t.size.height / 2f)) } }

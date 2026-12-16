@@ -4,9 +4,11 @@ Aufruf: python3 ci/device_test.py alt.apk neu.apk ausgabeordner"""
 import os, re, subprocess as sp, sys, time, xml.etree.ElementTree as ET
 OLD, NEW, OUT = sys.argv[1:4]; PKG = "de.wetterpro.android"; SLOW = float(os.environ.get("SLOW", "1")); ADB = os.environ.get("ADB", "adb")
 os.makedirs(OUT, exist_ok=True); results = []
-def adb(*a, t=300, raw=False):
-    r = sp.run([ADB, *a], capture_output=True, timeout=t); return r.stdout if raw else (r.stdout + r.stderr).decode("utf8", "replace")
-def sh(c, t=300): return adb("shell", c, t=t)
+def adb(*a, t=90, raw=False):
+    try: r = sp.run([ADB, *a], capture_output=True, timeout=t)
+    except sp.TimeoutExpired: print("Zeitüberschreitung:", " ".join(a)[:80], flush=True); return b"" if raw else ""
+    return r.stdout if raw else (r.stdout + r.stderr).decode("utf8", "replace")
+def sh(c, t=90): return adb("shell", c, t=t)
 def wait(s): time.sleep(s * SLOW)
 def nodes():
     for _ in range(4):
@@ -52,8 +54,8 @@ for tab, mark, n in (("Radar", "Niederschlag in mm/h", "05_radar"), ("Pollen", "
     tap(tab, low=True); ok = until(mark, 30); wait(7 if tab == "Radar" else 2); shot(n); check(f"Seite {tab}", ok and alive())
     if tab == "Radar":
         a = texts(); check("Radarbilder vom DWD", "Deutscher Wetterdienst" in a and "Radarmessung" in a, a[-140:]); tap("Abspielen"); wait(6); shot("05b_radar_animation"); tap("Pause"); tap("Vollbild"); wait(2); shot("05c_radar_vollbild"); check("Radar-Vollbild", find("Vollbild beenden")); tap("Vollbild beenden")
-for item, mark, n in (("Wetterkarten", "Temperatur in °C", "10_karten"), ("Warnungen", "Wetterwarnungen", "11_warnungen"), ("Stundenprognose", "Stündliche Vorhersage", "12_stunden"), ("Wetterdetails", "Luftdruck", "13_details"), ("Standorte", "Aktuellen Standort verwenden", "14_standorte"), ("Einstellungen", "Einheiten", "15_einstellungen"), ("Datenschutz", "Kurz gesagt", "16_datenschutz"), ("Über WetterPro und Updates", "App-Aktualisierung", "17_ueber")):
-    tap("Mehr", low=True) or (sh("input keyevent 4"), wait(1), tap("Mehr", low=True)); until("Weitere Funktionen", 15)
+for item, mark, n in (("Wetterkarten", "Temperatur in °C", "10_karten"), ("Warnungen", "Benachrichtigungen einstellen", "11_warnungen"), ("Stundenprognose", "Regenwahrsch.", "12_stunden"), ("Wetterdetails", "Taupunkt", "13_details"), ("Standorte", "Aktuellen Standort verwenden", "14_standorte"), ("Einstellungen", "Einheiten", "15_einstellungen"), ("Datenschutz", "Kurz gesagt", "16_datenschutz"), ("Über WetterPro und Updates", "App-Aktualisierung", "17_ueber")):
+    tap("Mehr", low=True); check(f"Zurück zur Übersicht vor {item}", until("Weitere Funktionen", 15))
     if not find(item): swipe()
     tap(item); ok = until(mark, 25); wait(6 if item == "Wetterkarten" else 1); shot(n); check(f"Seite {item}", ok and alive())
 tap("Nach Updates suchen"); wait(5); shot("18_updatepruefung"); tap("Zurück")
