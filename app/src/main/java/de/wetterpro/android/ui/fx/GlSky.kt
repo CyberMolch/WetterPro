@@ -111,7 +111,7 @@ private class SkyThread(private val ctx: Context, private val surface: SurfaceTe
     private companion object { const val SAZ = 0; const val SEL = 1; const val SUNI = 2; const val DISC = 3; const val STARS = 4; const val HAZE = 5; const val COV = 6; const val DENS = 7; const val GRADE = 8; const val BX = 12; const val BY = 13; const val RAIN = 14 }
     private var dpy: EGLDisplay = EGL14.EGL_NO_DISPLAY; private var gl: EGLContext = EGL14.EGL_NO_CONTEXT; private var win: EGLSurface = EGL14.EGL_NO_SURFACE
 
-    override fun run() { try { if (egl()) { draw() } } catch (e: Throwable) { Log.w("WetterPro", "Live-Himmel nicht verfügbar: ${e.message}") } finally { release() } }
+    override fun run() { try { if (egl()) { draw() } } catch (e: Throwable) { Log.w("WetterPro", "Live-Himmel nicht verfügbar: ${e.message}") } finally { SkyFlash.level = 0f; release() } }
 
     private fun egl(): Boolean {
         dpy = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY); val v = IntArray(2); if (!EGL14.eglInitialize(dpy, v, 0, v, 1)) return false
@@ -153,6 +153,7 @@ private class SkyThread(private val ctx: Context, private val surface: SurfaceTe
             // Blitze in unregelmäßigen Abständen, mit kurzem Nachflackern
             if (scene == Scene.THUNDER && time > nextBolt) { boltAt = time; nextBolt = time + 4.5f + Random.nextFloat() * 5f; boltX = .18f + Random.nextFloat() * .55f; boltSeed = Random.nextInt(1, 90).toFloat() }
             val since = time - boltAt; flash = if (since !in 0f..0.6f) 0f else if (since < .07f) .9f else if (since < .13f) .25f else if (since < .24f) .75f else .5f * (1f - (since - .24f) / .36f)
+            SkyFlash.level = flash
             val ia = 1080f / 990f; val va = rw.toFloat() / rh; val crop = if (va > ia) floatArrayOf(0f, 1 - ia / va, 1f, ia / va) else floatArrayOf((1 - va / ia) / 2, 0f, va / ia, 1f)
             val sx = sin(p[SAZ]); val sy = tan(p[SEL]); val sz = cos(p[SAZ]); val sl = sqrt(sx * sx + sy * sy + sz * sz)
             fun common(q: Prog) { glUseProgram(q.id); glUniform4fv(q.at("crop"), 1, crop, 0); glUniform1f(q.at("time"), time); for ((i, n) in COLORS.withIndex()) glUniform3fv(q.at(n), 1, c, i * 3); glUniform3f(q.at("sunD"), sx / sl, sy / sl, sz / sl); glUniform1f(q.at("sunI"), p[SUNI]) }

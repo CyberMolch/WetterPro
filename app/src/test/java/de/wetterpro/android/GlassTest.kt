@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -54,4 +55,25 @@ class GlassTest {
         assertNull(rainAmount(w(Condition.CLEAR), now)); assertNull(rainAmount(w(Condition.SNOW), now)); assertNull("veraltete Daten", rainAmount(w(Condition.RAIN, 2.0, 4 * 3600_000L), now)); assertNull(rainAmount(null))
         assertTrue(rainAmount(w(Condition.HEAVY_RAIN, 8.0), now)!! > rainAmount(w(Condition.RAIN, 1.0), now)!!); assertTrue(rainAmount(w(Condition.RAIN, 1.0), now)!! > rainAmount(w(Condition.DRIZZLE, .2), now)!!)
         val fresh = w(Condition.RAIN, 1.0).copy(fetchedAt = System.currentTimeMillis()); assertNull(glassLook(FxLevel.OFF, true, Demo.REGEN, fresh)); assertFalse(glassLook(FxLevel.SOFT, true, null, fresh)!!.burst); assertTrue(glassLook(FxLevel.FULL, true, null, fresh)!!.burst); assertNull(glassLook(FxLevel.FULL, false, null, fresh)); assertNull(glassLook(FxLevel.FULL, true, Demo.HEITER, fresh)); assertTrue("Westwind treibt nach rechts", glassLook(FxLevel.FULL, true, null, fresh)!!.lean > 0) }
+
+    /** Bilder der Ebenen zu Beginn und in der ruhigen Phase über einer echten Seite. */
+    private fun shot(name: String, d: Demo, frames: Int) { rule.mainClock.autoAdvance = false; val b = android.graphics.BitmapFactory.decodeFile(System.getenv("WP_PAGE") ?: return)
+        rule.setContent { AirGlass(airLook(FxLevel.FULL, true, d, null), 1, true, androidx.compose.ui.unit.Dp(78f), false) { RainGlass(glassLook(FxLevel.FULL, true, d, null), 1, true) { FrostGlass(frostAmount(FxLevel.FULL, true, d, null), true, 1, true) { Image(androidx.compose.ui.graphics.painter.BitmapPainter(b.asImageBitmap()), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) } } } }
+        repeat(frames) { rule.mainClock.advanceTimeBy(32); Thread.sleep(3); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); if (it == 190) rule.onRoot().captureRoboImage("build/shots/fx_${name}_voll.png") }; rule.onRoot().captureRoboImage("build/shots/fx_${name}_ruhig.png") }
+    @Test @Config(qualifiers = "w411dp-h913dp-xhdpi") fun bildSchnee() = shot("schnee", Demo.SCHNEE, 520)
+    @Test @Config(qualifiers = "w411dp-h913dp-xhdpi") fun bildFrost() = shot("frost", Demo.FROST, 520)
+    @Test @Config(qualifiers = "w411dp-h913dp-xhdpi") fun bildHagel() = shot("hagel", Demo.HAGEL, 520)
+    @Test @Config(qualifiers = "w411dp-h913dp-xhdpi") fun bildNebel() = shot("nebel", Demo.NEBEL, 520)
+    @Test @Config(sdk = [31], qualifiers = "w411dp-h913dp-xhdpi") fun bildFrostAndroid12() = shot("frost31", Demo.FROST, 200)
+
+    @Test fun schneeHagelFrostNurBeiPassendenDaten() { fun w(c: Condition, t: Double? = 5.0, hail: Boolean? = null, age: Long = 0) = Weather("open-meteo", System.currentTimeMillis() - age, "Europe/Berlin", Hour(0, c, temp = t, wind = 20.0, windDir = 270.0, hail = hail), emptyList(), emptyList())
+        val f = FxLevel.FULL
+        assertNull(airLook(f, true, null, w(Condition.RAIN))); assertNull(airLook(f, true, null, w(Condition.THUNDER))); assertTrue(airLook(f, true, null, w(Condition.THUNDER, hail = true))!!.hail > 0); assertTrue(airLook(f, true, null, w(Condition.HEAVY_SNOW))!!.snow > airLook(f, true, null, w(Condition.SNOW))!!.snow); assertTrue(airLook(f, true, null, w(Condition.FOG))!!.fog > 0)
+        assertNull(airLook(f, true, null, w(Condition.SNOW, age = 4 * 3600_000L))); assertNull(airLook(FxLevel.OFF, true, Demo.SCHNEE, null)); assertNull(airLook(f, false, null, w(Condition.SNOW)))
+        assertNull(frostAmount(f, true, null, w(Condition.CLEAR, 0.0))); assertNull(frostAmount(f, true, null, w(Condition.CLEAR, null))); assertTrue(frostAmount(f, true, null, w(Condition.CLEAR, -12.0))!! > frostAmount(f, true, null, w(Condition.CLEAR, -3.0))!!); assertNotNull(frostAmount(f, true, null, w(Condition.FREEZING_RAIN, 0.0)))
+        assertEquals(true, Condition.hail(96)); assertEquals(true, Condition.hail(99)); assertEquals(false, Condition.hail(95)); assertNull(Condition.hail(null)) }
+
+    @Test fun luftRaeumtSichAuf() { val s = AirSim(411f, 900f, 4); s.ground = 820f; repeat(300) { s.step(1 / 30f, 1f, 1f, 0f, .2f, 0f) }; assertTrue("Flocken ${s.flakesOn}", s.flakesOn > 100); assertTrue("Hagel ${s.stonesOn}", s.stonesOn > 15); assertTrue("Auflage ${s.heapMax}", s.heapMax > 6f); repeat(750) { s.step(1 / 30f, 1f, 0f, 1f, .2f, 0f) }; assertTrue("ruhige Phase: ${s.flakesOn}", s.flakesOn < 45); repeat(1500) { s.step(1 / 30f, 0f, 0f, 1f, 0f, 0f) }; assertTrue("Rest: ${s.flakesOn} Flocken, ${s.stonesOn} Hagel, ${s.heapMax}", s.empty) }
+
+    @Test fun vorschauLeiste() { var got: Demo? = Demo.REGEN; rule.setContent { de.wetterpro.android.ui.theme.WetterProTheme { de.wetterpro.android.ui.DemoBar(Demo.SCHNEE) { got = it } } }; rule.waitForIdle(); rule.onRoot().captureRoboImage("build/shots/fx_leiste.png"); rule.onNodeWithText("Frost").performTouchInput { click() }; rule.waitForIdle(); assertEquals(Demo.FROST, got); rule.onNodeWithText("Beenden").performTouchInput { click() }; rule.waitForIdle(); assertNull(got) }
 }

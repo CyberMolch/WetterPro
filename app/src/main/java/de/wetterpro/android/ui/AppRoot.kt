@@ -91,25 +91,29 @@ private fun Main(vm: MainViewModel, st: AppState, load: LoadState, fx: Boolean, 
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current; var opened by remember { mutableIntStateOf(0) }
     DisposableEffect(owner) { var left = 0L; val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) left = System.currentTimeMillis() else if (e == androidx.lifecycle.Lifecycle.Event.ON_START && left > 0 && System.currentTimeMillis() - left > 10 * 60_000L) opened++ }; owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) } }
     val glass = if (fx) glassLook(st.settings.fx, st.settings.dynamicBackground, demo, st.data.weather) else null
+    val air = if (fx) airLook(st.settings.fx, st.settings.dynamicBackground, demo, st.data.weather) else null; val frost = if (fx) frostAmount(st.settings.fx, st.settings.dynamicBackground, demo, st.data.weather) else null
+    val storm = fx && cur == "home" && (demo?.scene ?: if (st.settings.dynamicBackground && st.data.weather?.current?.cond == de.wetterpro.android.data.model.Condition.THUNDER) de.wetterpro.android.ui.components.Scene.THUNDER else null) == de.wetterpro.android.ui.components.Scene.THUNDER
+    var navH by remember { mutableStateOf(0.dp) }; val show = cur != "radar" && cur != "maps"; val fxKey = Triple(st.place!!.id, demo, opened)
     val chrome = Chrome({ scope.launch { drawer.open() } }, { go("alerts") }, { go("settings") }, { if (!nav.popBackStack()) go("home") }, { go("places") }, st.data.alerts?.active()?.isNotEmpty() == true, barH, st.place!!.name, fx, fx && st.settings.fx == FxLevel.FULL)
-    RainGlass(glass, Triple(st.place.id, demo, opened), cur != "radar" && cur != "maps") { ModalNavigationDrawer({ Drawer(cur) { r -> scope.launch { drawer.close() }; go(r) } }, drawerState = drawer, gesturesEnabled = drawer.isOpen) { CompositionLocalProvider(LocalChrome provides chrome) { BoxWithMessages(vm, barH) {
+    // Reihenfolge von hinten nach vorn: Inhalt, Eisblumen, Tropfen, dann Schnee, Hagel und Nebel
+    AirGlass(air, fxKey, show, navH, storm) { RainGlass(glass, fxKey, show) { FrostGlass(frost, st.settings.fx == FxLevel.FULL, fxKey, show) { ModalNavigationDrawer({ Drawer(cur) { r -> scope.launch { drawer.close() }; go(r) } }, drawerState = drawer, gesturesEnabled = drawer.isOpen) { CompositionLocalProvider(LocalChrome provides chrome) { BoxWithMessages(vm, barH) {
         NavHost(nav, "home", Modifier.fillMaxSize(), enterTransition = { if (fx) fadeIn(tween(240)) + scaleIn(tween(300), .97f) else EnterTransition.None }, exitTransition = { if (fx) fadeOut(tween(150)) + scaleOut(tween(200), 1.02f) else androidx.compose.animation.ExitTransition.None }) {
             composable("home") { HomeScreen(st, load, vm, ::go) }; composable("radar") { RadarScreen(st, full) { full = it } }; composable("pollen") { PollenScreen(st, ::go) }; composable("snow") { SnowScreen(st, ::go) }; composable("forecast") { ForecastScreen(st, ::go) }; composable("more") { MoreScreen(::go) }; composable("settings") { SettingsScreen(st, vm, ::go) }
             composable("hourly") { HourlyScreen(st) }; composable("day/{d}") { DayScreen(st, it.arguments?.getString("d")?.toLongOrNull() ?: 0) }; composable("maps") { MapsScreen(st, full, { full = it }, ::go) }; composable("details") { DetailsScreen(st, ::go) }; composable("alerts") { AlertsScreen(st, vm, ::go) }; composable("places") { PlacesScreen(st, vm) { nav.popBackStack() } }
             composable("stations") { StationsScreen(st) }; composable("pollen_types") { PollenTypesScreen(st, vm) }; composable("sources") { SourcesScreen() }; composable("privacy") { PrivacyScreen() }; composable("about") { AboutScreen(vm) }
         }
-        if (!full) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { barH = with(den) { it.height.toDp() } }) { demo?.let { d -> if (cur == "home") DemoBar(d) { vm.demo.value = it } }; BottomBar(cur, ::go) }
-    } } } }
+        if (!full) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { barH = with(den) { it.height.toDp() } }) { demo?.let { d -> if (cur == "home") DemoBar(d) { vm.demo.value = it } }; Box(Modifier.onSizeChanged { navH = with(den) { it.height.toDp() } }) { BottomBar(cur, ::go) } }
+    } } } } } }
 }
 @Composable
 private fun BoxWithMessages(vm: MainViewModel, bottom: androidx.compose.ui.unit.Dp, content: @Composable BoxScope.() -> Unit) = WithMessages(vm, bottom) { Box(Modifier.fillMaxSize(), content = content) }
 
 /** Leiste der Effekt-Vorschau. Sagt deutlich, dass es nicht das echte Wetter ist. */
 @Composable
-private fun DemoBar(sel: Demo, pick: (Demo?) -> Unit) { val c = LocalWp.current
+internal fun DemoBar(sel: Demo, pick: (Demo?) -> Unit) { val c = LocalWp.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp).clip(RoundedCornerShape(18.dp)).background(if (c.light) Color(0xF2FFFFFF) else Color(0xF20D2140)).border(1.dp, c.border, RoundedCornerShape(18.dp)).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Effekt-Vorschau", style = T.titleSmall, color = c.text); Text("Nur die Darstellung, nicht dein echtes Wetter", style = T.bodySmall, color = c.sub) }; TextButton({ pick(null) }) { Text("Beenden", style = T.labelLarge, color = c.blue) } }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Demo.entries.forEach { d -> Chip(d.de, d == sel) { pick(d) } } } }
+        Column(Modifier.horizontalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) { Demo.entries.chunked(Demo.entries.size / 2).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { r.forEach { d -> Chip(d.de, d == sel) { pick(d) } } } } } }
 }
 
 @Composable

@@ -1,5 +1,13 @@
 # Änderungen
 
+## 1.2.0-test2 (versionCode 5) – 17.12.2026, Testversion, nicht über die Update-Suche verteilt
+
+- Schnee im Vollbild mit echten Kristallformen, der auf der unteren Leiste liegen bleibt; bei starkem Wind als Schneesturm
+- Eisblumen wachsen vom Rand herein: ab −3 °C und bei gefrierendem Regen
+- Hagelkörner fallen, springen auf der Leiste und schmelzen; nur wenn der Wetterdienst Hagel ausdrücklich meldet
+- Nebelschwaden über der ganzen App; Blitze erhellen kurz die ganze Startseite
+- Effekt-Vorschau um Schnee, Schneesturm, Frost, Eisregen, Hagel und Nebel erweitert
+
 ## 1.2.0-test1 (versionCode 4) – 17.12.2026, Testversion, nicht über die Update-Suche verteilt
 
 - Himmel wird live berechnet: räumliche, von der Sonne beleuchtete Wolken, die ziehen und ihre Form ändern; Bedeckung, Windrichtung und Tempo nach den Wetterdaten

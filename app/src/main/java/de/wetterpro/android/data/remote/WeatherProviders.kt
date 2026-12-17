@@ -57,11 +57,11 @@ class OpenMeteo(private val http: Http, override val id: String, override val ti
             fun n(k: String) = h.arr(k).numAt(i)
             Hour(times.longAt(i)!!, Condition.fromWmo(n("weather_code")?.toInt()), n("is_day")?.let { it > 0 } ?: Astro.isDay(times.longAt(i)!!, p.lat, p.lon), n("temperature_2m"), n("apparent_temperature"), n("dew_point_2m"),
                 n("relative_humidity_2m"), n("pressure_msl"), n("precipitation_probability"), n("precipitation"), n("snowfall"), n("wind_speed_10m"), n("wind_gusts_10m"),
-                n("wind_direction_10m"), n("cloud_cover"), n("visibility"), n("uv_index")).plausible()
+                n("wind_direction_10m"), n("cloud_cover"), n("visibility"), n("uv_index"), Condition.hail(n("weather_code")?.toInt())).plausible()
         }.filter { it.temp != null }
         val c = j.obj("current"); val near = nearest(hours)
         val cur = if (c?.num("temperature_2m") == null) near else Hour(c.num("time")!!.toLong(), Condition.fromWmo(c.num("weather_code")?.toInt()), (c.num("is_day") ?: 1.0) > 0, c.num("temperature_2m"), c.num("apparent_temperature"),
-            c.num("dew_point_2m"), c.num("relative_humidity_2m"), c.num("pressure_msl"), near.precipProb, near.precip, near.snowfall, c.num("wind_speed_10m"), c.num("wind_gusts_10m"), c.num("wind_direction_10m"), c.num("cloud_cover"), c.num("visibility") ?: near.visibility, c.num("uv_index") ?: near.uv)
+            c.num("dew_point_2m"), c.num("relative_humidity_2m"), c.num("pressure_msl"), near.precipProb, near.precip, near.snowfall, c.num("wind_speed_10m"), c.num("wind_gusts_10m"), c.num("wind_direction_10m"), c.num("cloud_cover"), c.num("visibility") ?: near.visibility, c.num("uv_index") ?: near.uv, Condition.hail(c.num("weather_code")?.toInt()))
         val d = j.obj("daily")!!; val dt = d.arr("time")!!; val off = (j.num("utc_offset_seconds") ?: 0.0).toLong()
         val days = dt.indices.take(FORECAST_DAYS).map { i ->
             fun n(k: String) = d.arr(k).numAt(i)
@@ -85,7 +85,7 @@ class BrightSky(private val http: Http) : WeatherProvider {
             val s = if (ten) "_10" else ""; val t = OffsetDateTime.parse(o.str("timestamp")!!).toEpochSecond(); val day = Astro.isDay(t, p.lat, p.lon)
             val temp = o.num("temperature"); val rh = o.num("relative_humidity") ?: humidity(temp, o.num("dew_point")); val w = o.num("wind_speed$s") ?: o.num("wind_speed_30"); val pr = if (ten) o.num("precipitation_60") else o.num("precipitation")
             return Hour(t, icon(o.str("icon"), o.num("cloud_cover"), pr, o.str("condition")), day, temp, Meteo.apparent(temp, rh, w), o.num("dew_point"), rh, o.num("pressure_msl"), o.num("precipitation_probability"), pr, null, w,
-                o.num("wind_gust_speed$s") ?: o.num("wind_gust_speed_30"), o.num("wind_direction$s") ?: o.num("wind_direction_30"), o.num("cloud_cover"), o.num("visibility"), null)
+                o.num("wind_gust_speed$s") ?: o.num("wind_gust_speed_30"), o.num("wind_direction$s") ?: o.num("wind_direction_30"), o.num("cloud_cover"), o.num("visibility"), null, o.str("icon")?.let { it == "hail" || o.str("condition") == "hail" })
         }
         val arr = j.arr("weather") ?: error("Keine Daten"); val hours = arr.map { hour(it, false) }.filter { it.temp != null }
         val sunMin = arr.groupBy { it.str("timestamp")!!.take(10) }.mapValues { (_, v) -> v.mapNotNull { it.num("sunshine") }.takeIf { l -> l.size > 18 }?.sum()?.div(60) }

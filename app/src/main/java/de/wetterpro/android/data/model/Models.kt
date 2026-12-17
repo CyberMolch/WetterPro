@@ -34,6 +34,8 @@ enum class Condition(val de: String) {
     val isRain get() = this == DRIZZLE || this == RAIN || this == HEAVY_RAIN || this == SHOWERS || this == FREEZING_RAIN || this == SLEET
 
     companion object {
+        /** Wettercodes für Gewitter mit Hagel bzw. Graupel. */
+        fun hail(code: Int?): Boolean? = if (code == null) null else code == 96 || code == 99
         fun fromWmo(code: Int?): Condition = when (code) {
             0 -> CLEAR; 1 -> MOSTLY_CLEAR; 2 -> PARTLY; 3 -> OVERCAST
             45, 48 -> FOG; 51, 53, 55 -> DRIZZLE; 56, 57, 66, 67 -> FREEZING_RAIN
@@ -63,6 +65,8 @@ data class Hour(
     val cloud: Double? = null,
     val visibility: Double? = null,
     val uv: Double? = null,
+    /** Vom Dienst ausdrücklich gemeldeter Hagel; null = keine Angabe. */
+    val hail: Boolean? = null,
 )
 
 @Serializable
