@@ -1,5 +1,8 @@
 package de.wetterpro.android.ui
 
+import de.wetterpro.android.data.settings.FxLevel
+import de.wetterpro.android.ui.fx.*
+import androidx.compose.foundation.horizontalScroll
 import android.Manifest
 import android.content.Context
 import android.os.Build
@@ -83,18 +86,31 @@ private fun Main(vm: MainViewModel, st: AppState, load: LoadState, fx: Boolean, 
     BackHandler(full) { full = false }; BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
     // Benachrichtigungen einmalig nach der Ortswahl anfragen (Android 13+)
     val ctx = LocalContext.current; val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}; LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33 && !de.wetterpro.android.work.Notifier.allowed(ctx)) { val p = ctx.getSharedPreferences("once", Context.MODE_PRIVATE); if (!p.getBoolean("asked", false)) { p.edit().putBoolean("asked", true).apply(); ask.launch(Manifest.permission.POST_NOTIFICATIONS) } } }
-    val chrome = Chrome({ scope.launch { drawer.open() } }, { go("alerts") }, { go("settings") }, { if (!nav.popBackStack()) go("home") }, { go("places") }, st.data.alerts?.active()?.isNotEmpty() == true, barH, st.place!!.name, fx)
-    ModalNavigationDrawer({ Drawer(cur) { r -> scope.launch { drawer.close() }; go(r) } }, drawerState = drawer, gesturesEnabled = drawer.isOpen) { CompositionLocalProvider(LocalChrome provides chrome) { BoxWithMessages(vm, barH) {
+    val demo by vm.demo.collectAsStateWithLifecycle(); BackHandler(demo != null) { vm.demo.value = null }
+    // Kräftige Anfangsphase des Regens: beim Öffnen, nach längerer Pause, bei Ortswechsel und in der Vorschau
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current; var opened by remember { mutableIntStateOf(0) }
+    DisposableEffect(owner) { var left = 0L; val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) left = System.currentTimeMillis() else if (e == androidx.lifecycle.Lifecycle.Event.ON_START && left > 0 && System.currentTimeMillis() - left > 10 * 60_000L) opened++ }; owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) } }
+    val glass = if (fx) glassLook(st.settings.fx, st.settings.dynamicBackground, demo, st.data.weather) else null
+    val chrome = Chrome({ scope.launch { drawer.open() } }, { go("alerts") }, { go("settings") }, { if (!nav.popBackStack()) go("home") }, { go("places") }, st.data.alerts?.active()?.isNotEmpty() == true, barH, st.place!!.name, fx, fx && st.settings.fx == FxLevel.FULL)
+    RainGlass(glass, Triple(st.place.id, demo, opened), cur != "radar" && cur != "maps") { ModalNavigationDrawer({ Drawer(cur) { r -> scope.launch { drawer.close() }; go(r) } }, drawerState = drawer, gesturesEnabled = drawer.isOpen) { CompositionLocalProvider(LocalChrome provides chrome) { BoxWithMessages(vm, barH) {
         NavHost(nav, "home", Modifier.fillMaxSize(), enterTransition = { if (fx) fadeIn(tween(240)) + scaleIn(tween(300), .97f) else EnterTransition.None }, exitTransition = { if (fx) fadeOut(tween(150)) + scaleOut(tween(200), 1.02f) else androidx.compose.animation.ExitTransition.None }) {
             composable("home") { HomeScreen(st, load, vm, ::go) }; composable("radar") { RadarScreen(st, full) { full = it } }; composable("pollen") { PollenScreen(st, ::go) }; composable("snow") { SnowScreen(st, ::go) }; composable("forecast") { ForecastScreen(st, ::go) }; composable("more") { MoreScreen(::go) }; composable("settings") { SettingsScreen(st, vm, ::go) }
             composable("hourly") { HourlyScreen(st) }; composable("day/{d}") { DayScreen(st, it.arguments?.getString("d")?.toLongOrNull() ?: 0) }; composable("maps") { MapsScreen(st, full, { full = it }, ::go) }; composable("details") { DetailsScreen(st, ::go) }; composable("alerts") { AlertsScreen(st, vm, ::go) }; composable("places") { PlacesScreen(st, vm) { nav.popBackStack() } }
             composable("stations") { StationsScreen(st) }; composable("pollen_types") { PollenTypesScreen(st, vm) }; composable("sources") { SourcesScreen() }; composable("privacy") { PrivacyScreen() }; composable("about") { AboutScreen(vm) }
         }
-        if (!full) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { barH = with(den) { it.height.toDp() } }) { BottomBar(cur, ::go) }
-    } } }
+        if (!full) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { barH = with(den) { it.height.toDp() } }) { demo?.let { d -> if (cur == "home") DemoBar(d) { vm.demo.value = it } }; BottomBar(cur, ::go) }
+    } } } }
 }
 @Composable
 private fun BoxWithMessages(vm: MainViewModel, bottom: androidx.compose.ui.unit.Dp, content: @Composable BoxScope.() -> Unit) = WithMessages(vm, bottom) { Box(Modifier.fillMaxSize(), content = content) }
+
+/** Leiste der Effekt-Vorschau. Sagt deutlich, dass es nicht das echte Wetter ist. */
+@Composable
+private fun DemoBar(sel: Demo, pick: (Demo?) -> Unit) { val c = LocalWp.current
+    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp).clip(RoundedCornerShape(18.dp)).background(if (c.light) Color(0xF2FFFFFF) else Color(0xF20D2140)).border(1.dp, c.border, RoundedCornerShape(18.dp)).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Effekt-Vorschau", style = T.titleSmall, color = c.text); Text("Nur die Darstellung, nicht dein echtes Wetter", style = T.bodySmall, color = c.sub) }; TextButton({ pick(null) }) { Text("Beenden", style = T.labelLarge, color = c.blue) } }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Demo.entries.forEach { d -> Chip(d.de, d == sel) { pick(d) } } } }
+}
 
 @Composable
 private fun BottomBar(cur: String, go: (String) -> Unit) { val c = LocalWp.current; val sh = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp); val sel = if (cur == "settings") "settings" else PARENT[cur] ?: cur; val tabs = if (cur == "settings") TABS.dropLast(1) + Tab("settings", "Einstellungen", R.drawable.ic_settings) else TABS

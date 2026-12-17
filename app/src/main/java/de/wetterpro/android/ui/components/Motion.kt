@@ -81,49 +81,9 @@ fun Modifier.sway(k: Sway, on: Boolean = true): Modifier = composed { val t = Lo
 /** Lichtlauf für Ladeflächen. */
 fun Modifier.shimmer(): Modifier = composed { val t = LocalTime.current; if (!LocalChrome.current.effects) return@composed Modifier; drawWithContent { drawContent(); val x = (t.value * .75f % 1.6f - .3f) * size.width; drawRect(Brush.linearGradient(listOf(Color.Transparent, Color(0x33CFE6FF), Color.Transparent), Offset(x, 0f), Offset(x + size.width * .35f, size.height))) } }
 
-// ---------------------------------------------------------------- Bewegte Wettersymbole
-private object Layers {
-    private val m = HashMap<Int, ImageBitmap>()
-    fun get(c: Context, @DrawableRes id: Int): ImageBitmap = synchronized(m) { m.getOrPut(id) { BitmapFactory.decodeResource(c.resources, id, BitmapFactory.Options().apply { inScaled = false }).asImageBitmap() } }
-}
-private val DropPath = Path().apply { moveTo(0f, -18f); cubicTo(5f, -5f, 9f, 2f, 9f, 8f); cubicTo(9f, 20f, -9f, 20f, -9f, 8f); cubicTo(-9f, 2f, -5f, -5f, 0f, -18f); close() }
-private val BoltPath = Path().apply { moveTo(140f, 146f); lineTo(108f, 196f); lineTo(131f, 196f); lineTo(116f, 240f); lineTo(160f, 182f); lineTo(136f, 182f); lineTo(154f, 146f); close() }
-private val DropBrush = Brush.verticalGradient(listOf(Color(0xFF73D9FF), Color(0xFF0D80F5)), -18f, 18f); private val BoltBrush = Brush.verticalGradient(listOf(Color(0xFFFFED59), Color(0xFFFF9E0D)), 146f, 240f)
-
-/** Wettersymbol aus einzelnen Ebenen: drehende Sonne, ziehende Wolken, fallender Regen und Schnee, Blitze. Ohne Animationen das feste Symbol. */
+/** Wettersymbol. Bewusst unbewegt: Die Bewegung gehört Himmel und Scheibe, Listen bleiben ruhig lesbar. */
 @Composable
-fun WxIcon(c: Condition, day: Boolean, size: Dp, cd: String? = null, modifier: Modifier = Modifier) {
-    if (!LocalChrome.current.effects || c == Condition.UNKNOWN) { Img(wxIcon(c, day), size, cd, modifier); return }
-    val ctx = LocalContext.current; val time = LocalTime.current; var vis by remember { mutableStateOf(false) }; val ph = remember { Random.nextFloat() * 10f }
-    val cloud = Layers.get(ctx, R.drawable.layer_cloud); val dark = Layers.get(ctx, R.drawable.layer_dark); val star = Layers.get(ctx, if (day) R.drawable.layer_sun else R.drawable.layer_moon)
-    Canvas(modifier.size(size).onGloballyPositioned { val v = it.boundsInWindow().run { width > 0 && height > 0 }; if (v != vis) vis = v }.then(if (cd != null) Modifier.semantics { contentDescription = cd } else Modifier)) {
-        // Unsichtbare Symbole lesen die Uhr nicht und werden deshalb nicht neu gezeichnet
-        val t = (if (vis) time.value else 0f) + ph; val k = this.size.width / 256f
-        withTransform({ scale(k, k, Offset.Zero) }) {
-            fun img(b: ImageBitmap, x: Float, y: Float, w: Float) = drawImage(b, IntOffset.Zero, IntSize(b.width, b.height), IntOffset((x - w / 2).roundToInt(), (y - w / 2).roundToInt()), IntSize(w.roundToInt(), w.roundToInt()), filterQuality = FilterQuality.Medium)
-            fun sky(x: Float, y: Float, w: Float) = if (day) rotate(t * 9f % 360f, Offset(x, y)) { img(star, x, y, w * (1f + .018f * sin(t * 1.4f))) } else rotate(sin(t * .8f) * 5f, Offset(x, y)) { img(star, x, y, w) }
-            fun drift(a: Float, s: Float) = sin(t * s) * a
-            fun rain(n: Int, speed: Float, sz: Float) { for (i in 0 until n) { val p = (t * speed + i * .5698f) % 1f; val x = 66f + 128f * ((i * .7549f + .12f) % 1f) - p * 12f; val a = (minOf(p * 6f, (1 - p) * 3.4f)).coerceIn(0f, 1f); withTransform({ translate(x, 138f + p * 104f); rotate(16f, Offset.Zero); scale(sz, sz, Offset.Zero) }) { drawPath(DropPath, DropBrush, a) } } }
-            fun snow(n: Int, speed: Float) { for (i in 0 until n) { val p = (t * speed + i * .5698f) % 1f; val x = 60f + 136f * ((i * .7549f + .2f) % 1f) + sin(t * 1.3f + i * 2f) * 7f; val y = 138f + p * 104f; val r = 15f + 5f * ((i * .37f) % 1f); val a = (minOf(p * 5f, (1 - p) * 3.4f)).coerceIn(0f, 1f); rotate(t * 26f + i * 40f, Offset(x, y)) { for (q in 0 until 3) { val g = q * PI.toFloat() / 3; val d = Offset(cos(g) * r, sin(g) * r); drawLine(Color(0xFFA6EBFF), Offset(x, y) - d, Offset(x, y) + d, 5f, StrokeCap.Round, alpha = a) } } } }
-            when (c) {
-                Condition.CLEAR -> if (day) sky(128f, 128f, 262f) else sky(128f, 128f, 250f)
-                Condition.MOSTLY_CLEAR, Condition.PARTLY -> { if (day) sky(160f, 98f, 196f) else sky(168f, 86f, 150f); img(cloud, 112f + drift(6f, .7f), 160f, 228f) }
-                Condition.CLOUDY -> img(cloud, 128f + drift(6f, .6f), 132f + drift(2f, .9f), 250f)
-                Condition.OVERCAST -> { img(dark, 156f - drift(8f, .5f), 104f, 190f); img(cloud, 114f + drift(6f, .6f), 146f, 232f) }
-                Condition.FOG -> { img(cloud, 128f + drift(4f, .5f), 92f, 236f); listOf(Triple(172f, 48f to 208f, .95f), Triple(198f, 70f to 226f, .75f), Triple(224f, 40f to 176f, .55f)).forEachIndexed { i, (y, x, a) -> val o = sin(t * .9f + i * 1.7f) * 14f; drawLine(Color(0xFFC7DBF5), Offset(x.first + o, y), Offset(x.second + o, y), 12f, StrokeCap.Round, alpha = a) } }
-                Condition.SHOWERS -> { if (day) sky(166f, 74f, 168f) else sky(176f, 66f, 128f); rain(4, .85f, 1f); img(cloud, 114f + drift(5f, .7f), 116f, 220f) }
-                Condition.DRIZZLE -> { rain(4, .6f, .74f); img(cloud, 128f + drift(5f, .6f), 96f, 250f) }
-                Condition.RAIN -> { rain(6, .95f, 1f); img(cloud, 128f + drift(5f, .6f), 96f, 250f) }
-                Condition.HEAVY_RAIN -> { rain(9, 1.35f, 1.1f); img(dark, 128f + drift(4f, .7f), 96f, 250f) }
-                Condition.SLEET, Condition.FREEZING_RAIN -> { rain(3, .9f, 1f); snow(2, .42f); img(cloud, 128f + drift(5f, .6f), 96f, 250f) }
-                Condition.SNOW, Condition.SNOW_SHOWERS -> { snow(5, .36f); img(cloud, 128f + drift(5f, .6f), 96f, 250f) }
-                Condition.HEAVY_SNOW -> { snow(8, .5f); img(dark, 128f + drift(4f, .7f), 96f, 250f) }
-                Condition.THUNDER -> { rain(4, 1.2f, .95f); val z = t % 3.4f; val fl = if (z < .10f || z in .20f..(.34f)) 1f else 0f; if (fl > 0) drawPath(BoltPath, Color(0x88FFF3A0), style = Stroke(22f, join = StrokeJoin.Round)); drawPath(BoltPath, BoltBrush, alpha = .80f + .20f * fl); if (fl > 0) drawPath(BoltPath, Color.White, alpha = .55f); img(dark, 128f + drift(3f, .7f), 96f, 250f) }
-                Condition.UNKNOWN -> {}
-            }
-        }
-    }
-}
+fun WxIcon(c: Condition, day: Boolean, size: Dp, cd: String? = null, modifier: Modifier = Modifier) = Img(wxIcon(c, day), size, cd, modifier)
 
 // ---------------------------------------------------------------- Schwebeteilchen
 /** Fliegende Schirmchen über der Pusteblume; [n] richtet sich nach der Belastung. */

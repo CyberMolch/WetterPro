@@ -42,9 +42,6 @@ class MotionTest {
     private val chrome = Chrome({}, {}, {}, {}, {}, true, 24.dp, "Berlin", true)
     private val clock = mutableFloatStateOf(0f)
 
-    @Test fun symbole() { rule.setContent { WetterProTheme { CompositionLocalProvider(LocalChrome provides chrome, LocalTime provides clock) { Column(Modifier.background(Color(0xFF12263F))) { Condition.entries.filter { it != Condition.UNKNOWN }.chunked(5).forEach { r -> Row { r.forEach { WxIcon(it, true, 80.dp) } } }; Row { listOf(Condition.CLEAR, Condition.PARTLY, Condition.SHOWERS).forEach { WxIcon(it, false, 80.dp) } } } } } }
-        for (t in listOf(1.3f, 2.1f)) { clock.floatValue = t; rule.waitForIdle(); rule.onRoot().captureRoboImage("build/shots/motion_icons_$t.png") } }
-
     @Test fun himmel() { rule.setContent { WetterProTheme { CompositionLocalProvider(LocalChrome provides chrome, LocalTime provides clock) { Column { Scene.entries.chunked(3).forEach { r -> Row(Modifier.height(190.dp)) { r.forEach { s -> Box(Modifier.weight(1f).fillMaxHeight()) { Image(painterResource(s.res), null, Modifier.fillMaxSize(), alignment = androidx.compose.ui.Alignment.BottomCenter, contentScale = ContentScale.Crop); SceneEffects(SceneSpec(s, false), true, wind = 45.0, windDir = 250.0) } } } } } } } }
         for (t in listOf(4f, 12.35f)) { clock.floatValue = t; rule.waitForIdle(); rule.onRoot().captureRoboImage("build/shots/motion_sky_$t.png") } }
 

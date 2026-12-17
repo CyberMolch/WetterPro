@@ -1,5 +1,8 @@
 package de.wetterpro.android.ui.screens
 
+import de.wetterpro.android.ui.fx.Demo
+import de.wetterpro.android.ui.fx.SkyState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,8 +48,9 @@ fun Snow.dayDepth(d: Long) = forecast.firstOrNull { it.epochDay == d }?.depth
 
 @Composable
 fun HomeScreen(st: AppState, load: LoadState, vm: MainViewModel, go: (String) -> Unit) {
-    val w = st.data.weather; val f = remember(st.settings) { Fmt(st.settings) }; val c = LocalWp.current; val spec = sceneOf(w, st.settings.dynamicBackground); val ch = LocalChrome.current
-    Page(spec.scene.res, 416.dp, { BrandBar(Color(0xFF22A6FF)) }, dim = if (spec.night && spec.scene !in listOf(Scene.NIGHT, Scene.NIGHT_CLOUDY, Scene.SUNRISE, Scene.SUNSET)) .45f else 0f, effects = { SceneEffects(spec, ch.effects, wind = w?.current?.wind, windDir = w?.current?.windDir) }, focusY = 1f, onRefresh = { vm.refresh(true) }, refreshing = load.loading) {
+    val w = st.data.weather; val f = remember(st.settings) { Fmt(st.settings) }; val c = LocalWp.current; val demo by vm.demo.collectAsStateWithLifecycle(); val spec = demo?.let { SceneSpec(it.scene, it == Demo.NACHT) } ?: sceneOf(w, st.settings.dynamicBackground); val ch = LocalChrome.current; val cur = w?.current
+    val sky = demo?.let { SkyState(it.scene, it.cloud, it.wind, 250.0) } ?: SkyState(spec.scene, if (st.settings.dynamicBackground) cur?.cloud else null, cur?.wind, cur?.windDir)
+    Page(spec.scene.res, 416.dp, { BrandBar(Color(0xFF22A6FF)) }, dim = if (spec.night && spec.scene !in listOf(Scene.NIGHT, Scene.NIGHT_CLOUDY, Scene.SUNRISE, Scene.SUNSET)) .45f else 0f, sky = sky, effects = { live -> SceneEffects(spec, ch.effects, wind = cur?.wind, windDir = cur?.windDir, live = live) }, focusY = 1f, onRefresh = { vm.refresh(true) }, refreshing = load.loading) {
         val zone = w?.zone ?: java.time.ZoneId.systemDefault().id
         Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { PlacePicker() }; Spacer(Modifier.width(8.dp)); Ic(R.drawable.ic_calendar, OnScene, 21.dp); Spacer(Modifier.width(8.dp)); val t = Dates.today(zone); Text("${Dates.wday(t)}, ${Dates.short(t)}", style = T.bodyLarge, color = OnScene, maxLines = 1) }

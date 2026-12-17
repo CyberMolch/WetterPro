@@ -1,5 +1,6 @@
 package de.wetterpro.android.ui.screens
 
+import de.wetterpro.android.ui.fx.SkyState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -66,7 +67,7 @@ private fun DayCard(st: AppState, w: Weather, d: Day, lo: Double, hi: Double, f:
 // ------------------------------------------------------------------ Tagesprognose
 @Composable
 fun DayScreen(st: AppState, day: Long) { val w = st.data.weather; val f = remember(st.settings) { Fmt(st.settings) }; val c = LocalWp.current; val d = w?.days?.firstOrNull { it.epochDay == day }
-    Page(if (d == null) R.drawable.bg_partly_day else sceneOf(w.copy(current = Hour(0, d.cond, true)), true, 0).scene.res, 320.dp, { BackBar(if (d == null) "Tagesprognose" else if (day == Dates.today(w.zone)) "Heute" else Dates.wdayLong(day)) }, effects = if (d == null) null else ({ SceneEffects(sceneOf(w.copy(current = Hour(0, d.cond, true)), true, 0), LocalChrome.current.effects, wind = d.wind, windDir = d.windDir) })) {
+    Page(if (d == null) R.drawable.bg_partly_day else sceneOf(w.copy(current = Hour(0, d.cond, true)), true, 0).scene.res, 320.dp, { BackBar(if (d == null) "Tagesprognose" else if (day == Dates.today(w.zone)) "Heute" else Dates.wdayLong(day)) }, sky = if (d == null) null else SkyState(sceneOf(w.copy(current = Hour(0, d.cond, true)), true, 0).scene, null, d.wind, d.windDir), effects = if (d == null) null else ({ live -> SceneEffects(sceneOf(w.copy(current = Hour(0, d.cond, true)), true, 0), LocalChrome.current.effects, wind = d.wind, windDir = d.windDir, live = live) })) {
         if (d == null) { EmptyCard("Nicht verfügbar", "Für diesen Tag liegen keine Daten vor."); return@Page }
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("${Dates.short(day)} · ${st.place?.name ?: ""}", style = T.bodyLarge, color = OnSceneSub); Text("${f.t(d.tMax)} / ${f.t(d.tMin)}", style = T.displayLarge.copy(fontSize = T.headlineMedium.fontSize * 1.9f, lineHeight = T.headlineMedium.lineHeight * 1.9f), color = OnScene); Text(d.cond.label(true), style = T.titleLarge, color = OnScene) }; HeroArt(d.cond, true, LocalChrome.current.effects, size = 150.dp) }
         val po = st.data.pollen?.days?.firstOrNull { it.epochDay == day }; val sn = st.data.snow?.forecast?.firstOrNull { it.epochDay == day }

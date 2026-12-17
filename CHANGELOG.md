@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.2.0-test1 (versionCode 4) – 17.12.2026, Testversion, nicht über die Update-Suche verteilt
+
+- Himmel wird live berechnet: räumliche, von der Sonne beleuchtete Wolken, die ziehen und ihre Form ändern; Bedeckung, Windrichtung und Tempo nach den Wetterdaten
+- Regen im Vollbild: Tropfen laufen wie auf einer Glasscheibe über die App, verschmelzen und brechen das Bild dahinter (ab Android 13 den ganzen Inhalt, darunter das Landschaftsbild); nach 8 Sekunden Rückzug an die Ränder
+- Einstellung „Animationen“: Aus, Dezent oder Voll; „Effekte ansehen“ zeigt die Effekte unabhängig vom echten Wetter
+- Kleine Wettersymbole in Listen stehen wieder ruhig
+
 ## 1.1.1 (versionCode 3) – 16.12.2026
 
 - Startseite zeigt oben unter dem Ort, wann die Wetterdaten zuletzt aktualisiert wurden (Uhrzeit und vergangene Zeit, läuft von selbst mit); Antippen lädt neu

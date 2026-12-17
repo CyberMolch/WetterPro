@@ -30,6 +30,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         (if (cur == null) flowOf(Bundle()) else g.repo.bundle(cur.id)).map { AppState(s, p, cur, it, true) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppState())
 
+    /** Laufende Effekt-Vorschau; rein optisch, wird nicht gespeichert. */
+    val demo = MutableStateFlow<de.wetterpro.android.ui.fx.Demo?>(null)
     private val _load = MutableStateFlow(LoadState()); val load = _load.asStateFlow()
     private val query = MutableStateFlow(""); private val _search = MutableStateFlow(SearchState()); val search = _search.asStateFlow()
     private val _update = MutableStateFlow<UpdateState>(UpdateState.Idle); val update = _update.asStateFlow()
