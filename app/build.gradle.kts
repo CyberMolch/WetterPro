@@ -15,8 +15,8 @@ plugins {
 // Application-ID und Signaturschlüssel dürfen sich NIE ändern.
 // Für Tests überschreibbar: -PwpVersionCode=… -PwpVersionName=…
 // ---------------------------------------------------------------------------
-val wpVersionCode = (findProperty("wpVersionCode") as String?)?.toInt() ?: 5
-val wpVersionName = (findProperty("wpVersionName") as String?) ?: "1.2.0-test2"
+val wpVersionCode = (findProperty("wpVersionCode") as String?)?.toInt() ?: 6
+val wpVersionName = (findProperty("wpVersionName") as String?) ?: "1.2.0"
 
 // ---------------------------------------------------------------------------
 // Release-Signatur. Suchreihenfolge:

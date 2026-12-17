@@ -5,7 +5,7 @@ Native Android-Wetter-App (Kotlin, Jetpack Compose) in deutscher Sprache. Keine 
 | | |
 |---|---|
 | Application-ID | `de.wetterpro.android` (dauerhaft, nie ändern) |
-| Version | 1.1.1 (versionCode 3) |
+| Version | 1.2.0 (versionCode 6) |
 | Android | ab Android 10 (API 29), Ziel Android 16 (API 36) |
 | Installation | [Neueste APK im Update-Kanal](https://github.com/CyberMolch/WetterPro/tree/updates) |
 
@@ -17,7 +17,7 @@ Echte Screenshots aus dem automatischen Gerätetest (Android 15).
 
 ## Installieren
 
-1. `WetterPro-1.1.1-release.apk` auf das Smartphone laden und antippen.
+1. `WetterPro-1.2.0-release.apk` auf das Smartphone laden und antippen.
 2. Beim ersten Mal fragt Android, ob Apps aus dieser Quelle installiert werden dürfen. Das einmal erlauben.
 3. Ort suchen oder Standort freigeben. Fertig.
 
@@ -26,7 +26,8 @@ Updates werden **über** die vorhandene App installiert. Orte, Favoriten, Einste
 ## Funktionen
 
 - **Startseite (Design B):** Ort, Datum, Zeitpunkt der letzten Aktualisierung (antippen lädt neu), Temperatur, gefühlte Temperatur, Höchst-/Tiefstwert, Wind, Regen, UV, Luftdruck, Pollenbelastung, Schneehöhe, 5-Tage-Vorhersage, Stundenprognose, Details, Radarvorschau, Bergwetter
-- **12 Wetterhintergründe** nach Wetterlage und Tageszeit, mit Animationen, die Wind und Niederschlag am Ort folgen (abschaltbar)
+- **Dynamische Startseite**: Landschaft passend zum Ort (Flachland, Hügelland, Gebirge, Küste, Stadt, See) in vier Varianten und 20 Wetterillustrationen, nach Wetter, Schneedecke und Sonnenstand des Ortes; davor live berechnete Wolken, Regen auf Glas, Schnee, Frost, Hagel und Nebel
+- **12 Wetterhintergründe** auf den übrigen Seiten, mit Animationen, die Wind und Niederschlag am Ort folgen (abschaltbar)
 - **24-Stunden-Prognose** mit Temperatur- und Niederschlagsdiagramm, **5-Tage-Vorhersage** mit Tagesansicht; Pollen (Februar bis Oktober) und Schnee (November bis März) erscheinen dort automatisch nach Saison
 - **Radar:** DWD-Messung (2 h zurück) und DWD-Vorhersage (2 h voraus) klar getrennt; außerhalb Deutschlands RainViewer (nur Messungen)
 - **8 Kartenebenen:** Niederschlag, Temperatur, Wind, Bewölkung (Satellit), Luftdruck, Schneehöhe (Stationen), Schneefall, Warnungen
@@ -45,6 +46,7 @@ Fehlende Werte erscheinen als „n. v.“ (nicht verfügbar), nie als erfundene 
 | Radar | DWD (RV-Produkt), RainViewer | RainViewer: persönliche und kleine nichtkommerzielle Nutzung, keine Vorhersage |
 | Pollen | DWD-Gefahrenindex, CAMS über Open-Meteo | DWD 3 Tage, CAMS ca. 4 Tage: Der 5. Tag ist meist „n. v.“. Außerhalb Europas keine Daten |
 | Schnee | Open-Meteo (Modell); DWD, GeoSphere, SLF (Messung) | Messwerte nur DE/AT/CH; keine freie Flächenkarte der Schneehöhe |
+| Landschaft | Höhenmodell Copernicus DEM GLO-90 über Open-Meteo (eine Abfrage je Ort, ein halbes Jahr gespeichert); Küsten und Seen aus Natural Earth, Städte aus GeoNames, beides offline in der App | Typische Darstellung, kein Foto des Ortes. Seen erst ab 4 km² |
 | Warnungen | DWD, GeoSphere Austria | Andere Länder: keine Quelle eingebunden |
 
 **Wichtig:** Wer die App verkauft oder Werbung einbaut, braucht bei Open-Meteo einen kostenpflichtigen Tarif und bei RainViewer eine Vereinbarung. Vollständige Liste: [LICENSES.md](LICENSES.md).

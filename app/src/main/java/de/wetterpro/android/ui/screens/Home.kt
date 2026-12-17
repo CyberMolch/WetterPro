@@ -1,5 +1,12 @@
 package de.wetterpro.android.ui.screens
 
+import androidx.compose.ui.unit.coerceIn
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import de.wetterpro.android.ui.hero.*
 import de.wetterpro.android.ui.fx.Demo
 import de.wetterpro.android.ui.fx.SkyState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,15 +55,23 @@ fun Snow.dayDepth(d: Long) = forecast.firstOrNull { it.epochDay == d }?.depth
 
 @Composable
 fun HomeScreen(st: AppState, load: LoadState, vm: MainViewModel, go: (String) -> Unit) {
-    val w = st.data.weather; val f = remember(st.settings) { Fmt(st.settings) }; val c = LocalWp.current; val demo by vm.demo.collectAsStateWithLifecycle(); val spec = demo?.let { SceneSpec(it.scene, it == Demo.NACHT) } ?: sceneOf(w, st.settings.dynamicBackground); val ch = LocalChrome.current; val cur = w?.current
-    val sky = demo?.let { SkyState(it.scene, it.cloud, it.wind, 250.0) } ?: SkyState(spec.scene, if (st.settings.dynamicBackground) cur?.cloud else null, cur?.wind, cur?.windDir)
-    Page(spec.scene.res, 416.dp, { BrandBar(Color(0xFF22A6FF)) }, dim = if (spec.night && spec.scene !in listOf(Scene.NIGHT, Scene.NIGHT_CLOUDY, Scene.SUNRISE, Scene.SUNSET)) .45f else 0f, sky = sky, effects = { live -> SceneEffects(spec, ch.effects, wind = cur?.wind, windDir = cur?.windDir, live = live) }, focusY = 1f, onRefresh = { vm.refresh(true) }, refreshing = load.loading) {
+    val w = st.data.weather; val f = remember(st.settings) { Fmt(st.settings) }; val c = LocalWp.current; val demo by vm.demo.collectAsStateWithLifecycle(); val ch = LocalChrome.current; val cur = w?.current; val dyn = st.settings.dynamicBackground
+    // Tageszeit, Landschaft und Wetter bestimmen das Bild; die Uhr läuft mit, der Wechsel kommt also auch bei geöffneter App
+    val now = rememberNow() / 1000; val lat = st.place?.lat ?: 51.0; val lon = st.place?.lon ?: 10.0; val real = remember(w, now / 30, lat, lon) { lightAt(w, lat, lon, now) }; val light = demo?.light() ?: real
+    val spec = demo?.let { SceneSpec(it.scene, it == Demo.NACHT) } ?: sceneOf(w?.let { it.copy(current = it.current.copy(isDay = real.day)) }, dyn, now)
+    val land = st.data.terrain?.takeIf { t -> st.place != null && t.fits(lat, lon) }?.type
+    val art = demo?.let { heroFor(it.hour(), it.light().day) } ?: cur?.let { heroFor(it, real.day) }; var lamp by remember(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp) { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    val known = demo != null || cur != null && (cur.cond != Condition.UNKNOWN || !dyn)
+    val back = (if (demo == null && !dyn) backdrop(land, Condition.PARTLY, Light(Phase.DAY, true, 0f, 0f), false, spec.scene) else backdrop(if (known) land else null, demo?.hour()?.cond ?: cur?.cond ?: Condition.UNKNOWN, light, demo?.snowy ?: snowCover(st.data.snow), spec.scene)).let { b -> lamp?.let { b.copy(lampX = it.x, lampY = it.y) } ?: b }
+    // Ohne Wetterdaten bleibt es beim neutralen Verlauf: keine erfundenen Wolken
+    val sky = if (!known) null else demo?.let { SkyState(it.scene, it.cloud, it.wind, 250.0, photo = back) } ?: SkyState(spec.scene, if (dyn) cur?.cloud else null, cur?.wind, cur?.windDir, photo = back)
+    Page(spec.scene.res, 416.dp, { BrandBar(Color(0xFF22A6FF)) }, sky = sky, backdrop = back, effects = if (!known) null else ({ live -> SceneEffects(spec, ch.effects, wind = cur?.wind, windDir = cur?.windDir, live = live) }), focusY = 1f, onRefresh = { vm.refresh(true) }, refreshing = load.loading) {
         val zone = w?.zone ?: java.time.ZoneId.systemDefault().id
         Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { PlacePicker() }; Spacer(Modifier.width(8.dp)); Ic(R.drawable.ic_calendar, OnScene, 21.dp); Spacer(Modifier.width(8.dp)); val t = Dates.today(zone); Text("${Dates.wday(t)}, ${Dates.short(t)}", style = T.bodyLarge, color = OnScene, maxLines = 1) }
         if (w != null || load.loading) UpdatedLine(w, load.loading) { vm.refresh(true) }
         }
-        Hero(st, f, ch.effects)
+        Hero(st, f, ch.effects, art, real.day) { lamp = it }
         Banners(st, load, go)
         if (w == null) { if (!load.loading) EmptyCard("Noch keine Wetterdaten", load.errors.firstOrNull() ?: "Die Wetterdaten für ${st.place?.name ?: "diesen Ort"} wurden noch nicht geladen.", action = "Erneut laden") { vm.refresh(true) } else { Glass(Modifier.fillMaxWidth().height(96.dp).shimmer()) { Box(Modifier.fillMaxSize(), Alignment.Center) { Text("Wetterdaten werden geladen …", style = T.bodyLarge, color = c.sub) } }; repeat(2) { Glass(Modifier.fillMaxWidth().height(150.dp).shimmer()) {} } }; return@Page }
         MetricStrip(w, f, HomeCard.UV in st.settings.home) { go("details") }
@@ -87,15 +102,27 @@ fun UpdatedLine(w: Weather?, loading: Boolean, onRefresh: () -> Unit) { val tick
         Ic(R.drawable.ic_refresh_cw, col, 15.dp, modifier = if (loading && fx) Modifier.graphicsLayer { rotationZ = clock.value * 300f % 360f } else Modifier); Spacer(Modifier.width(7.dp)); Text(text, style = T.bodySmall, color = col, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
+/**
+ * Platz für die Wetterillustration aus den gemessenen Texten: möglichst an der gewohnten Stelle neben der Temperatur, aber nie über Text oder Sonnenzeiten.
+ * Reicht die Lücke auf schmalen Geräten nicht, steht sie unter den Sonnenzeiten. Ergebnis: Breite, x, y.
+ */
 @Composable
-private fun Hero(st: AppState, f: Fmt, animate: Boolean) { val w = st.data.weather; val cur = w?.current; val day = w?.days?.firstOrNull { it.epochDay == Dates.today(w.zone) }
+internal fun heroSpot(a: HeroArtwork, max: Dp, temp: String, label: String, feels: String, sun: String): Triple<Dp, Dp, Dp> { val m = rememberTextMeasurer(); val d = LocalDensity.current; val big = Density(d.density, d.fontScale.coerceAtMost(1.1f)); val (big1, lab, fe, su) = listOf(m.measure(temp, T.displayLarge, density = big, maxLines = 1), m.measure(label, T.titleLarge), m.measure(feels, T.bodyLarge), m.measure(sun, T.labelLarge)).map { with(d) { DpSize(it.size.width.toDp(), it.size.height.toDp()) } }
+    val tr = 4.dp + big1.width + 4.dp; val top = big1.height + 2.dp; val lr = 4.dp + lab.width + 6.dp; val bl = max + 12.dp - (12 + 20 + 8 + 16).dp - su.width - 3.dp; val bb = 34.dp + 28.dp + maxOf(20.dp, su.height) * 2
+    val b = a.box; val vw = b[2] - b[0]; val want = (max * .45f).coerceIn(110.dp, 240.dp) * 1.1f; val beside = minOf(want, (bl - tr) / vw); val h = (190.dp - bb - 8.dp) / (b[3] - b[1]) / .8f; val below = minOf(want, h, (max - maxOf(lr, 4.dp + fe.width + 8.dp)) / vw)
+    if (beside < want * .62f && below > beside) return Triple(below, max - below * b[2], bb + 6.dp - below * .8f * b[1])
+    fun at(w: Dp, left: Dp) = ((max - w) / 2 + 4.dp).coerceIn(left - w * b[0], maxOf(left - w * b[0], bl - w * b[2]))
+    val x = at(beside, tr); if (lr <= x + beside * b[0]) return Triple(beside, x, 2.dp)
+    if (lr + beside * vw <= bl) return Triple(beside, at(beside, lr), 2.dp)   // breites Display: neben den langen Wettertext
+    val w = minOf(beside, (top + 24.dp) / (b[3] - b[1]) / .8f); return Triple(w, at(w, tr), minOf(2.dp, top - w * .8f * b[3])) }
+
+@Composable
+private fun Hero(st: AppState, f: Fmt, animate: Boolean, picture: HeroArtwork?, isDay: Boolean, onLamp: (androidx.compose.ui.geometry.Offset) -> Unit) { val w = st.data.weather; val cur = w?.current; val day = w?.days?.firstOrNull { it.epochDay == Dates.today(w.zone) }
     BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 190.dp)) {
-        val long = f.t(cur?.temp).length - 2   // breitere Temperaturen („12°“, „−12°“) schieben das Bild etwas nach rechts
-        val narrow = maxWidth / androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtMost(1.1f) < 350.dp; val art = (maxWidth * if (narrow) .40f else .45f).coerceIn(110.dp, 240.dp) * if (long >= 2) .86f else if (long == 1) .95f else 1f
-        if (cur != null) HeroArt(cur.cond, cur.isDay, animate, Modifier.align(Alignment.TopCenter).offset(x = (if (narrow) 14.dp else 4.dp) + (if (long >= 2) 18.dp else if (long == 1) 11.dp else 0.dp), y = if (narrow) (-8).dp else 2.dp), art)
-        Column(Modifier.align(Alignment.TopStart).padding(start = 4.dp).clearAndSetSemantics { if (cur != null) contentDescription = "Aktuell ${f.tUnit(cur.temp)}, ${cur.cond.label(cur.isDay)}, gefühlt ${f.tUnit(cur.feels)}, Höchstwert ${f.t(day?.tMax)}, Tiefstwert ${f.t(day?.tMin)}" }) {
+        if (picture != null) { val (w0, x, y) = heroSpot(picture, maxWidth, f.t(cur?.temp), cur?.cond?.label(isDay) ?: "–", "Gefühlt wie ${f.t(cur?.feels)}", Dates.time(day?.sunrise, w?.zone ?: "Europe/Berlin") + " Uhr"); HeroPicture(picture, animate, Modifier.align(Alignment.TopStart).offset(x, y), w0, onLamp) } else HeroPicture(null, animate, Modifier.align(Alignment.TopCenter).offset(y = 2.dp), 160.dp, onLamp)
+        Column(Modifier.align(Alignment.TopStart).padding(start = 4.dp).clearAndSetSemantics { if (cur != null) contentDescription = "Aktuell ${f.tUnit(cur.temp)}, ${cur.cond.label(isDay)}, gefühlt ${f.tUnit(cur.feels)}, Höchstwert ${f.t(day?.tMax)}, Tiefstwert ${f.t(day?.tMin)}" }) {
             Dense(1.1f) { Text(f.t(animatedValue(cur?.temp)), style = T.displayLarge, color = OnScene, maxLines = 1) }
-            Text(cur?.cond?.label(cur.isDay) ?: "–", style = T.titleLarge, color = OnScene); Spacer(Modifier.height(2.dp))
+            Text(cur?.cond?.label(isDay) ?: "–", style = T.titleLarge, color = OnScene); Spacer(Modifier.height(2.dp))
             Text("Gefühlt wie ${f.t(cur?.feels)}", style = T.bodyLarge, color = OnSceneSub); Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) { Ic(R.drawable.ic_arrow_up_right, Color(0xFFFFB04A), 15.dp); Text(" ${f.t(day?.tMax)}", style = T.titleSmall, color = OnScene); Spacer(Modifier.width(12.dp)); Ic(R.drawable.ic_arrow_down_right, Color(0xFF7CC8FF), 15.dp); Text(" ${f.t(day?.tMin)}", style = T.titleSmall, color = OnScene) }
         }

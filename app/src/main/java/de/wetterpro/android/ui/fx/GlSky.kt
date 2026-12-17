@@ -1,5 +1,6 @@
 package de.wetterpro.android.ui.fx
 
+import de.wetterpro.android.ui.hero.Backdrop
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.SurfaceTexture
@@ -66,8 +67,16 @@ internal val LOOKS: Map<Scene, Look> = mapOf(
         floatArrayOf(0.24f, 0.4f, 0.14f, 0f, 0.5f, 0.0275f, 0.62f, 1.7f, 1.15f, 1.12f, 0.92f, 0f, 0f, 0f, 0f)),
 )
 
+/** Vor den Landschaftsfotos: „teilweise bewölkt“ bekommt am Tag weißes statt abendliches Wolkenlicht, die Dichte bleibt gleich. */
+internal val DAY_PARTLY: Look = LOOKS.getValue(Scene.SUN).let { s -> val o = LOOKS.getValue(Scene.PARTLY); Look(o.ground, s.c, s.p.copyOf().also { it[6] = o.p[6]; it[7] = o.p[7]; it[11] = 1f }) }
+/** Farbstimmung der Landschaft je Wetterlage: Rot, Grün, Blau, Nebel. */
+internal val MOODS: Map<Scene, FloatArray> = mapOf(Scene.CLOUDY to floatArrayOf(.93f, .95f, 1f, 0f), Scene.RAIN to floatArrayOf(.72f, .80f, .92f, 0f), Scene.HEAVY to floatArrayOf(.50f, .58f, .72f, 0f), Scene.THUNDER to floatArrayOf(.54f, .50f, .74f, 0f), Scene.SNOW to floatArrayOf(.90f, .95f, 1f, .15f), Scene.FOG to floatArrayOf(.92f, .95f, 1f, 1f), Scene.SUNRISE to floatArrayOf(1f, .95f, .92f, 0f), Scene.SUNSET to floatArrayOf(.95f, .86f, .86f, 0f))
+internal val MOOD_NONE = floatArrayOf(1f, 1f, 1f, 0f)
+/** Lage des Fotos (768 × 340) in einer Fläche: links, oben, Breite, Höhe als Anteile. Unverzerrt, unten verankert, Himmel wird nach oben fortgesetzt. */
+internal fun photoRect(w: Float, h: Float, horizon: Float = .5f): FloatArray { val r = 768f / 340f; val ph = max(.70f, w / r / h); val pw = ph * h * r / w; return floatArrayOf((1 - pw) * .675f, min(.93f, .75f + (1 - horizon) * ph) - ph, pw, ph) }
+
 /** Was der Himmel zeigen soll: Wetterlage, Bedeckung in % und Wind am Ort. */
-data class SkyState(val scene: Scene, val cloud: Double? = null, val wind: Double? = null, val windDir: Double? = null, val fps: Int = 30, val detail: Float = 1f) {
+data class SkyState(val scene: Scene, val cloud: Double? = null, val wind: Double? = null, val windDir: Double? = null, val fps: Int = 30, val detail: Float = 1f, val photo: Backdrop? = null) {
     /** > 0: Wind weht im Bild nach rechts (aus West), < 0: nach links. */
     val blow: Float get() = if (wind == null || windDir == null) .15f else (-sin(Math.toRadians(windDir)) * (wind / 60).coerceAtMost(1.0)).toFloat()
     internal fun cover(base: Float): Float { val k = (cloud ?: return base).toFloat() / 100f
@@ -124,22 +133,25 @@ private class SkyThread(private val ctx: Context, private val surface: SurfaceTe
 
     /** Kommentare entfernen: manche Grafiktreiber vertragen darin keine Umlaute. */
     private fun text(n: String) = ctx.assets.open("fx/$n").bufferedReader().use { r -> r.lineSequence().joinToString("\n") { it.substringBefore("//").replace(Regex("/\\*.*?\\*/"), "") } + "\n" }
-    private inner class Prog(frag: String) { val id = glCreateProgram(); private val loc = HashMap<String, Int>()
-        init { for ((type, src) in listOf(GL_VERTEX_SHADER to text("vs.glsl"), GL_FRAGMENT_SHADER to text("common.glsl") + text(frag))) { val s = glCreateShader(type); glShaderSource(s, src); glCompileShader(s); val ok = IntArray(1); glGetShaderiv(s, GL_COMPILE_STATUS, ok, 0); check(ok[0] != 0) { "$frag: ${glGetShaderInfoLog(s)}" }; glAttachShader(id, s); glDeleteShader(s) }
+    private inner class Prog(frag: String, lib: String = "") { val id = glCreateProgram(); private val loc = HashMap<String, Int>()
+        init { for ((type, src) in listOf(GL_VERTEX_SHADER to text("vs.glsl"), GL_FRAGMENT_SHADER to text("common.glsl") + lib + text(frag))) { val s = glCreateShader(type); glShaderSource(s, src); glCompileShader(s); val ok = IntArray(1); glGetShaderiv(s, GL_COMPILE_STATUS, ok, 0); check(ok[0] != 0) { "$frag: ${glGetShaderInfoLog(s)}" }; glAttachShader(id, s); glDeleteShader(s) }
             glLinkProgram(id); val ok = IntArray(1); glGetProgramiv(id, GL_LINK_STATUS, ok, 0); check(ok[0] != 0) { "$frag: ${glGetProgramInfoLog(id)}" } }
         fun at(n: String) = loc.getOrPut(n) { glGetUniformLocation(id, n) } }
     private fun tex(target: Int, repeat: Boolean): Int { val t = IntArray(1); glGenTextures(1, t, 0); glBindTexture(target, t[0]); glTexParameteri(target, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(target, GL_TEXTURE_MAG_FILTER, GL_LINEAR); val r = if (repeat) GL_REPEAT else GL_CLAMP_TO_EDGE; glTexParameteri(target, GL_TEXTURE_WRAP_S, r); glTexParameteri(target, GL_TEXTURE_WRAP_T, r); if (target == GL_TEXTURE_3D) glTexParameteri(target, GL_TEXTURE_WRAP_R, r); return t[0] }
+    /** Foto samt Maske auf dem Grafikchip. */
+    private inner class Pic(val b: Backdrop) { val has = b.photo != null; val tex = if (has) ground(b.photo!!.res) else 0; val mask = if (has) ground(b.photo!!.mask) else 0; fun free() { if (has) glDeleteTextures(2, intArrayOf(tex, mask), 0) } }
     private fun ground(id: Int): Int { val t = tex(GL_TEXTURE_2D, false); val b = BitmapFactory.decodeResource(ctx.resources, id, BitmapFactory.Options().apply { inScaled = false }); GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0); b.recycle(); return t }
 
     private fun draw() {
-        val cp = Prog("cloud.glsl"); val co = Prog("comp.glsl")
+        val cp = Prog("cloud.glsl"); val onPhoto = state.photo != null; val co = if (onPhoto) Prog("photo.glsl", text("comp.glsl").substringBefore("void main()")) else Prog("comp.glsl")
+        fun lookOf(s: Scene) = if (onPhoto && s == Scene.PARTLY) DAY_PARTLY else LOOKS.getValue(s)
         val noise = tex(GL_TEXTURE_3D, true); ctx.assets.open("fx/noise3d.bin").use { it.readBytes() }.let { val b = ByteBuffer.allocateDirect(it.size).order(ByteOrder.nativeOrder()); b.put(it).position(0); glPixelStorei(GL_UNPACK_ALIGNMENT, 1); glTexImage3D(GL_TEXTURE_3D, 0, GL_RG8, 64, 64, 64, 0, GL_RG, GL_UNSIGNED_BYTE, b) }
         val ext = glGetString(GL_EXTENSIONS) ?: ""; val half = "EXT_color_buffer_half_float" in ext || "EXT_color_buffer_float" in ext
         val hist = IntArray(2); val fbo = IntArray(2); glGenFramebuffers(2, fbo, 0); var cw = 0; var ch = 0; var scale = 1f; var keepN = 0
         fun buffers() { if (hist[0] != 0) glDeleteTextures(2, hist, 0); cw = (300 * scale * state.detail).toInt().coerceIn(120, 320); ch = max(60, cw * h / max(1, w)); for (i in 0..1) { hist[i] = tex(GL_TEXTURE_2D, false); if (half) glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, cw, ch, 0, GL_RGBA, GL_HALF_FLOAT, null) else glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, cw, ch, 0, GL_RGBA, GL_UNSIGNED_BYTE, null)
             glBindFramebuffer(GL_FRAMEBUFFER, fbo[i]); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, hist[i], 0); check(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) { "Zwischenpuffer" } }; keepN = 0 }
         val vao = IntArray(1); glGenVertexArrays(1, vao, 0); glBindVertexArray(vao[0])
-        var scene = state.scene; var look = LOOKS.getValue(scene); val c = look.c.copyOf(); val p = look.p.copyOf(); var cov = state.cover(p[COV]); var g0 = ground(look.ground); var g1 = g0; var mixT = 1f; var blow = state.blow; var off = Random.nextFloat() * 40f; var time = Random.nextFloat() * 300f
+        var scene = state.scene; var look = lookOf(scene); val c = look.c.copyOf(); val p = look.p.copyOf(); var cov = state.cover(p[COV]); var g0 = if (onPhoto) 0 else ground(look.ground); var g1 = g0; var mixT = 1f; var p0 = state.photo?.let { Pic(it) }; var p1 = p0; val now = floatArrayOf(1f, 1f, 1f, 0f, 0f, 0f, 0f, 1f, .45f, .2f, .53f, .5f, .8f); var fresh = true; var shown = false; var blow = state.blow; var off = Random.nextFloat() * 40f; var time = Random.nextFloat() * 300f
         var last = SystemClock.elapsedRealtimeNanos(); var frame = 0; var cost = 0f; var flash = 0f; var nextBolt = time + 2.5f; var boltAt = -100f; var boltX = .3f; var boltSeed = 1f
         while (true) {
             val rw: Int; val rh: Int; var wasDirty: Boolean
@@ -147,7 +159,9 @@ private class SkyThread(private val ctx: Context, private val surface: SurfaceTe
             if (wasDirty) buffers()
             val t0 = SystemClock.elapsedRealtimeNanos(); val dt = ((t0 - last) / 1e9f).coerceIn(0f, .1f); last = t0; time += dt; val st = state
             // Wetterwechsel: Farben, Bewölkung und Landschaft gleiten ineinander
-            if (st.scene != scene) { scene = st.scene; look = LOOKS.getValue(scene); if (g0 != g1) glDeleteTextures(1, intArrayOf(g0), 0); g0 = g1; g1 = ground(look.ground); mixT = 0f }
+            if (st.scene != scene) { scene = st.scene; look = lookOf(scene); if (!onPhoto) { if (g0 != g1) glDeleteTextures(1, intArrayOf(g0), 0); g0 = g1; g1 = ground(look.ground); mixT = 0f } }
+            // Ortswechsel, Tageszeit oder Schneedecke: neues Foto einblenden
+            val bd = st.photo; if (onPhoto && bd != null && bd.photo?.res != p1?.b?.photo?.res) { if (p0 !== p1) p0?.free(); p0 = p1; p1 = Pic(bd); mixT = if (shown) 0f else 1f }
             mixT = min(1f, mixT + dt / 1.6f); val k = 1f - Math.pow(.035, dt.toDouble()).toFloat(); for (i in c.indices) c[i] += (look.c[i] - c[i]) * k; for (i in p.indices) p[i] += (look.p[i] - p[i]) * k; cov += (st.cover(look.p[COV]) - cov) * k; blow += (st.blow - blow) * k
             off += dt * (if (blow < 0) -1 else 1) * (.07f + .26f * kotlin.math.abs(blow))
             // Blitze in unregelmäßigen Abständen, mit kurzem Nachflackern
@@ -155,14 +169,19 @@ private class SkyThread(private val ctx: Context, private val surface: SurfaceTe
             val since = time - boltAt; flash = if (since !in 0f..0.6f) 0f else if (since < .07f) .9f else if (since < .13f) .25f else if (since < .24f) .75f else .5f * (1f - (since - .24f) / .36f)
             SkyFlash.level = flash
             val ia = 1080f / 990f; val va = rw.toFloat() / rh; val crop = if (va > ia) floatArrayOf(0f, 1 - ia / va, 1f, ia / va) else floatArrayOf((1 - va / ia) / 2, 0f, va / ia, 1f)
+            var horizon = .875f; val rect = photoRect(rw.toFloat(), rh.toFloat(), bd?.photo?.horizon ?: .5f)
+            if (onPhoto && bd != null) { val m = MOODS[scene] ?: MOOD_NONE; val ev = bd.evening; val goal = floatArrayOf(m[0], m[1], m[2], m[3], bd.cloudNight, bd.warm * .85f, bd.dusk, 1f, if (ev) .45f else .56f, if (ev) .20f else .34f, bd.lampX, bd.lampY, rect[1] + rect[3] * (bd.photo?.horizon ?: .80f)); val f = if (fresh) 1f else k; fresh = false; for (i in now.indices) now[i] += (goal[i] - now[i]) * f
+                val deck = ((cov - .5f) / .12f).coerceIn(0f, 1f); horizon = crop[1] + min(1.02f, now[12] + .02f + .10f * deck + if (bd.photo != null && bd.photo.horizon < .56f) .10f else 0f) * crop[3] }
             val sx = sin(p[SAZ]); val sy = tan(p[SEL]); val sz = cos(p[SAZ]); val sl = sqrt(sx * sx + sy * sy + sz * sz)
-            fun common(q: Prog) { glUseProgram(q.id); glUniform4fv(q.at("crop"), 1, crop, 0); glUniform1f(q.at("time"), time); for ((i, n) in COLORS.withIndex()) glUniform3fv(q.at(n), 1, c, i * 3); glUniform3f(q.at("sunD"), sx / sl, sy / sl, sz / sl); glUniform1f(q.at("sunI"), p[SUNI]) }
+            fun common(q: Prog) { glUseProgram(q.id); glUniform4fv(q.at("crop"), 1, crop, 0); glUniform1f(q.at("time"), time); for ((i, n) in COLORS.withIndex()) glUniform3fv(q.at(n), 1, c, i * 3); glUniform3f(q.at("sunD"), sx / sl, sy / sl, sz / sl); glUniform1f(q.at("horizon"), horizon); glUniform1f(q.at("sunI"), if (onPhoto && q === cp) 0f else p[SUNI]) }
             common(cp); glBindFramebuffer(GL_FRAMEBUFFER, fbo[frame and 1]); glViewport(0, 0, cw, ch); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_3D, noise); glUniform1i(cp.at("noise"), 0); glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, hist[(frame + 1) and 1]); glUniform1i(cp.at("hist"), 1)
             glUniform1f(cp.at("cov"), cov); glUniform1f(cp.at("dens"), p[DENS]); glUniform1f(cp.at("frame"), (frame % 64).toFloat()); glUniform1f(cp.at("keep"), min(if (half) .88f else .75f, keepN / (keepN + 1f))); glUniform1f(cp.at("haze"), p[HAZE]); glUniform2f(cp.at("drift"), off, off * .12f); glDrawArrays(GL_TRIANGLES, 0, 3); keepN++
             // Erst wenn das Rauschen gemittelt ist, zeigen
-            if (keepN >= 6) { common(co); glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, rw, rh); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, hist[frame and 1]); glUniform1i(co.at("clouds"), 0); glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, g0); glUniform1i(co.at("ground"), 1); glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, g1); glUniform1i(co.at("ground2"), 2); glUniform1f(co.at("gmix"), mixT)
+            if (keepN >= 6) { common(co); glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, rw, rh); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, hist[frame and 1]); glUniform1i(co.at("clouds"), 0); if (onPhoto) { val a = p0!!; val b = p1!!; val full = if (a.has) a else b; val full2 = if (b.has) b else a; if (full.has) listOf("photo" to full.tex, "photo2" to full2.tex, "mask" to full.mask, "mask2" to full2.mask).forEachIndexed { i, (n, t) -> glActiveTexture(GL_TEXTURE1 + i); glBindTexture(GL_TEXTURE_2D, t); glUniform1i(co.at(n), 1 + i) }
+                    glUniform4fv(co.at("pr"), 1, photoRect(rw.toFloat(), rh.toFloat(), a.b.photo?.horizon ?: .5f), 0); glUniform4fv(co.at("pr2"), 1, rect, 0); glUniform2f(co.at("has"), if (a.has) 1f else 0f, if (b.has) 1f else 0f); val nb = bd?.night ?: 0f; glUniform2f(co.at("nt"), if (a === b) nb else a.b.night, nb); glUniform1f(co.at("nc"), now[4]); glUniform4f(co.at("mood"), now[0], now[1], now[2], now[3]); glUniform4f(co.at("twi"), now[7], now[8], now[9], now[5]); glUniform1f(co.at("dusk"), now[6]); glUniform2f(co.at("lamp"), now[10], now[11]); glUniform1f(co.at("hz"), now[12]); glUniform2f(co.at("res"), rw.toFloat(), rh.toFloat()) }
+                else { glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, g0); glUniform1i(co.at("ground"), 1); glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, g1); glUniform1i(co.at("ground2"), 2) }; glUniform1f(co.at("gmix"), mixT)
                 glUniform2f(co.at("cpx"), 1f / cw, 1f / ch); glUniform4fv(co.at("grade"), 1, p, GRADE); glUniform2f(co.at("burst"), p[BX], p[BY]); glUniform1f(co.at("stars"), p[STARS]); glUniform1f(co.at("disc"), p[DISC]); glUniform1f(co.at("rain"), if (p[RAIN] < .02f) 0f else p[RAIN]); glUniform1f(co.at("slant"), -blow * .45f); glUniform1f(co.at("flash"), flash); glUniform2f(co.at("boltX"), boltX, boltSeed)
-                glDrawArrays(GL_TRIANGLES, 0, 3); if (!EGL14.eglSwapBuffers(dpy, win)) return }
+                glDrawArrays(GL_TRIANGLES, 0, 3); if (!EGL14.eglSwapBuffers(dpy, win)) return; shown = true }
             frame++
             // Auflösung der Wolken an das Tempo des Geräts anpassen
             val ms = (SystemClock.elapsedRealtimeNanos() - t0) / 1e6f; cost = if (cost == 0f) ms else cost * .92f + ms * .08f

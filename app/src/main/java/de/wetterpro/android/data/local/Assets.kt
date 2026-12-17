@@ -17,6 +17,9 @@ class Assets(private val ctx: Context) {
 
     /** Nach Einwohnerzahl absteigend sortiert. */
     val cities: List<City> by lazy { lines("places.bin").map { l -> val r = l.split('\t'); City(r[0], r[1], r[2], r[3].toDouble(), r[4].toDouble(), r[5].toInt(), r[6].toInt(), r[7] == "1") } }
+    /** Einwohnerzahl der Großstadt (ab 100.000), in deren Siedlungsgebiet der Punkt liegt, sonst 0. Liest nur den Anfang der nach Größe sortierten Liste. */
+    fun bigCityAt(lat: Double, lon: Double): Int { GZIPInputStream(ctx.assets.open("places.bin")).bufferedReader().useLines { l -> for (x in l) { val r = x.split('\t'); val pop = r[5].toInt(); if (pop < 100_000) return 0; val la = r[3].toDouble(); if (kotlin.math.abs(la - lat) > .2) continue
+        if (Geo.distanceKm(lat, lon, la, r[4].toDouble()) <= kotlin.math.sqrt(pop / 9425.0).coerceIn(2.5, 18.0)) return pop } }; return 0 }
     val stations: List<Station> by lazy { lines("dwd_stations.tsv", false).filter { it.isNotBlank() }.map { l -> val r = l.split('\t'); Station(r[0], r[1], r[2], r[3].toDouble(), r[4].toDouble(), r[5].toInt()) } }
     private val regions: List<Region> by lazy {
         DataInputStream(GZIPInputStream(ctx.assets.open("pollen_regions.bin")).buffered()).use { d -> List(d.readInt()) { val g = d.readShort().toInt(); val n = d.readInt(); Region(g, FloatArray(n * 2) { d.readFloat() }) } }

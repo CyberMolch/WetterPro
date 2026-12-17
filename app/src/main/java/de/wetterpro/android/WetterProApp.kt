@@ -28,7 +28,7 @@ class Graph(c: Context) {
     val settings by lazy { SettingsStore(c) }
     val db by lazy { AppDatabase.create(c) }
     val providers by lazy { WeatherProviders(http) }
-    val repo by lazy { Repository(db, http, settings, providers, assets) }
+    val repo by lazy { Repository(db, http, settings, providers, assets, de.wetterpro.android.data.remote.LandscapeSource(c, http, assets)) }
     val geocoder by lazy { Geocoder(http, assets) }
     val location by lazy { LocationService(c, assets) }
     val maps by lazy { MapRepo(http) }

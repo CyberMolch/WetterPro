@@ -1,5 +1,7 @@
 package de.wetterpro.android.ui.components
 
+import de.wetterpro.android.ui.hero.Backdrop
+import de.wetterpro.android.ui.hero.BackdropView
 import de.wetterpro.android.ui.fx.LiveSky
 import de.wetterpro.android.ui.fx.SkyState
 import androidx.annotation.DrawableRes
@@ -121,7 +123,7 @@ fun PlacePicker(modifier: Modifier = Modifier, small: Boolean = false) { val ch 
 
 /** Seitenrahmen: Landschaftskopf mit Verlauf in den Seitenhintergrund, scrollender Inhalt, Maximalbreite für Tablets. */
 @Composable
-fun Page(@DrawableRes scene: Int, sceneHeight: Dp, top: @Composable () -> Unit, dim: Float = 0f, effects: (@Composable BoxScope.(Boolean) -> Unit)? = null, sky: SkyState? = null, focusY: Float = 1f, onRefresh: (() -> Unit)? = null, refreshing: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun Page(@DrawableRes scene: Int, sceneHeight: Dp, top: @Composable () -> Unit, dim: Float = 0f, effects: (@Composable BoxScope.(Boolean) -> Unit)? = null, sky: SkyState? = null, backdrop: Backdrop? = null, focusY: Float = 1f, onRefresh: (() -> Unit)? = null, refreshing: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalWp.current; val scroll = rememberScrollState(); val ch = LocalChrome.current
     val scenePx = with(LocalDensity.current) { sceneHeight.toPx() }; val sceneVisible by remember(scenePx) { derivedStateOf { scroll.value < scenePx * 1.1f } }; val clock = LocalTime.current
     var live by remember { mutableStateOf(false) }
@@ -130,13 +132,13 @@ fun Page(@DrawableRes scene: Int, sceneHeight: Dp, top: @Composable () -> Unit, 
             Box(Modifier.fillMaxWidth().height(sceneHeight).graphicsLayer { translationY = -scroll.value * .55f; alpha = (1f - scroll.value / (size.height * 1.15f)).coerceIn(0f, 1f); clip = true }) {
                 // Langsame Kamerafahrt; Bild und Effekte bewegen sich gemeinsam
                 Box(Modifier.fillMaxSize().then(if (ch.effects && sceneVisible) Modifier.graphicsLayer { val z = 1.025f + .025f * kotlin.math.sin(clock.value * .12f); scaleX = z; scaleY = z; transformOrigin = TransformOrigin(.5f, .8f) } else Modifier)) {
-                Image(painterResource(scene), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(0f, focusY), colorFilter = if (dim > 0) ColorFilter.tint(Color(0xFF0A1430).copy(alpha = dim), BlendMode.SrcAtop) else null)
+                if (backdrop != null) BackdropView(backdrop, ch.effects) else Image(painterResource(scene), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(0f, focusY), colorFilter = if (dim > 0) ColorFilter.tint(Color(0xFF0A1430).copy(alpha = dim), BlendMode.SrcAtop) else null)
                 // Live berechneter Himmel über dem festen Bild; das Bild bleibt als Reserve darunter
                 if (sky != null && ch.effects) { LiveSky(if (ch.full) sky else sky.copy(fps = 20, detail = .75f), sceneVisible, onReady = { live = it }); if (dim > 0 && live) Box(Modifier.fillMaxSize().background(Color(0xFF0A1430).copy(alpha = dim))) }
                 if (effects != null && sceneVisible) effects(live && sky != null && ch.effects) }
                 Box(Modifier.fillMaxSize().drawWithContent {
                     drawRect(Brush.verticalGradient(listOf(Color(0xA6040C1E), Color(0x33040C1E), Color.Transparent), 0f, size.height * .45f)); drawRect(Brush.horizontalGradient(listOf(Color(0x8C040C1E), Color.Transparent), 0f, size.width * .62f))
-                    drawRect(Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = .45f), c.bg), size.height * .76f, size.height)) })
+                    drawRect(Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = .45f), c.bg), size.height * if (backdrop != null) .82f else .76f, size.height * if (backdrop != null) .965f else 1f)) })
             }
             Column(Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.widthIn(max = 680.dp).fillMaxWidth()) { top() }

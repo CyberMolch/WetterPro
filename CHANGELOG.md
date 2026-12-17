@@ -1,5 +1,15 @@
 # Änderungen
 
+## 1.2.0 (versionCode 6) – 17.12.2026
+
+- Startseite: 24 neue Landschaftsbilder und 20 neue große Wetterillustrationen aus dem gelieferten Grafikpaket, unverändert und offline in der App
+- Landschaft passt zum Ort: Flachland, Hügelland, Gebirge, Küste, Stadt oder See. Bestimmt aus Koordinaten, Relief der Umgebung, Küsten, Seen und Einwohnerzahl, nicht aus Ortsnamen und nicht allein aus der Höhe; je Ort gespeichert
+- Bildvariante nach Wetter, gemessener bzw. berechneter Schneedecke und Tageszeit (Dämmerung, Sonnenauf- und -untergang, Tag, Nacht) aus den Sonnenzeiten des Ortes
+- Alle Animationen und Effekte der Testversionen 1.2.0-test1 und -test2 bleiben unverändert; die Live-Wolken ziehen jetzt vor dem Himmel des Fotos und hinter Bergen, Bäumen und Dächern
+- Fehlen Wetterdaten, erscheint keine Illustration; fehlt die Landschaft, ein ruhiger dunkelblauer Hintergrund
+- Höhenabfrage für die Landschaft: eine je Ort, höchstens drei je Minute, im Hintergrund; die Wetterabfrage hat Vorrang
+- Die Illustration hält Abstand zu Temperatur, Wettertext und Sonnenzeiten, auch auf schmalen Geräten und mit großer Schrift
+
 ## 1.2.0-test2 (versionCode 5) – 17.12.2026, Testversion, nicht über die Update-Suche verteilt
 
 - Schnee im Vollbild mit echten Kristallformen, der auf der unteren Leiste liegen bleibt; bei starkem Wind als Schneesturm

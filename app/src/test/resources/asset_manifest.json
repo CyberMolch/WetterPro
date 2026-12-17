@@ -1,0 +1,140 @@
+{
+  "package": "WetterPro Dynamic Hero",
+  "version": "1.0",
+  "purpose": "Grafikressourcen für den aktuellen Wetterbereich auf Startseite B",
+  "backgrounds": {
+    "flatland": {
+      "label_de": "Flachland",
+      "day": "assets/drawable-nodpi/wp_bg_flatland_day.webp",
+      "winter": "assets/drawable-nodpi/wp_bg_flatland_winter.webp",
+      "night": "assets/drawable-nodpi/wp_bg_flatland_night.webp",
+      "overcast": "assets/drawable-nodpi/wp_bg_flatland_overcast.webp"
+    },
+    "hills": {
+      "label_de": "Hügelland / Mittelgebirge",
+      "day": "assets/drawable-nodpi/wp_bg_hills_day.webp",
+      "winter": "assets/drawable-nodpi/wp_bg_hills_winter.webp",
+      "night": "assets/drawable-nodpi/wp_bg_hills_night.webp",
+      "overcast": "assets/drawable-nodpi/wp_bg_hills_overcast.webp"
+    },
+    "mountains": {
+      "label_de": "Hochgebirge",
+      "day": "assets/drawable-nodpi/wp_bg_mountains_day.webp",
+      "winter": "assets/drawable-nodpi/wp_bg_mountains_winter.webp",
+      "night": "assets/drawable-nodpi/wp_bg_mountains_night.webp",
+      "overcast": "assets/drawable-nodpi/wp_bg_mountains_overcast.webp"
+    },
+    "coast": {
+      "label_de": "Küste",
+      "day": "assets/drawable-nodpi/wp_bg_coast_day.webp",
+      "winter": "assets/drawable-nodpi/wp_bg_coast_winter.webp",
+      "night": "assets/drawable-nodpi/wp_bg_coast_night.webp",
+      "overcast": "assets/drawable-nodpi/wp_bg_coast_overcast.webp"
+    },
+    "city": {
+      "label_de": "Stadtgebiet",
+      "day": "assets/drawable-nodpi/wp_bg_city_day.webp",
+      "winter": "assets/drawable-nodpi/wp_bg_city_winter.webp",
+      "night": "assets/drawable-nodpi/wp_bg_city_night.webp",
+      "overcast": "assets/drawable-nodpi/wp_bg_city_overcast.webp"
+    },
+    "lake": {
+      "label_de": "Seenlandschaft",
+      "day": "assets/drawable-nodpi/wp_bg_lake_day.webp",
+      "winter": "assets/drawable-nodpi/wp_bg_lake_winter.webp",
+      "night": "assets/drawable-nodpi/wp_bg_lake_night.webp",
+      "overcast": "assets/drawable-nodpi/wp_bg_lake_overcast.webp"
+    }
+  },
+  "hero_illustrations": {
+    "clear_day": "assets/drawable-nodpi/wp_hero_clear_day.png",
+    "clear_night": "assets/drawable-nodpi/wp_hero_clear_night.png",
+    "partly_cloudy_day": "assets/drawable-nodpi/wp_hero_partly_cloudy_day.png",
+    "partly_cloudy_night": "assets/drawable-nodpi/wp_hero_partly_cloudy_night.png",
+    "mostly_cloudy_day": "assets/drawable-nodpi/wp_hero_mostly_cloudy_day.png",
+    "overcast": "assets/drawable-nodpi/wp_hero_overcast.png",
+    "drizzle": "assets/drawable-nodpi/wp_hero_drizzle.png",
+    "rain": "assets/drawable-nodpi/wp_hero_rain.png",
+    "heavy_rain": "assets/drawable-nodpi/wp_hero_heavy_rain.png",
+    "showers_day": "assets/drawable-nodpi/wp_hero_showers_day.png",
+    "showers_night": "assets/drawable-nodpi/wp_hero_showers_night.png",
+    "thunderstorm": "assets/drawable-nodpi/wp_hero_thunderstorm.png",
+    "light_snow": "assets/drawable-nodpi/wp_hero_light_snow.png",
+    "heavy_snow": "assets/drawable-nodpi/wp_hero_heavy_snow.png",
+    "sleet": "assets/drawable-nodpi/wp_hero_sleet.png",
+    "fog": "assets/drawable-nodpi/wp_hero_fog.png",
+    "hail": "assets/drawable-nodpi/wp_hero_hail.png",
+    "freezing_rain": "assets/drawable-nodpi/wp_hero_freezing_rain.png",
+    "wind": "assets/drawable-nodpi/wp_hero_wind.png",
+    "frost": "assets/drawable-nodpi/wp_hero_frost.png"
+  },
+  "dimensions": {
+    "backgrounds_px": [
+      768,
+      340
+    ],
+    "hero_illustrations_px": [
+      400,
+      320
+    ]
+  },
+  "integration": {
+    "android_resource_folder": "app/src/main/res/drawable-nodpi",
+    "background_format": "WebP",
+    "hero_format": "RGBA PNG",
+    "unknown_terrain": "neutral dark blue gradient, no fabricated terrain",
+    "unknown_weather": "no hero illustration; keep existing no-data UI",
+    "snow_cover": "winter background only when known snow cover; snowfall alone does not prove accumulation",
+    "winter_night": "winter background with night color treatment if snow cover exists, no dedicated winter-night image",
+    "night": "choose night raster if no known snow cover",
+    "overcast": "use overcast raster for covered sky, rain, storms and fog; at night use a night treatment of this raster",
+    "day": "choose day raster for sunny and partly cloudy dry conditions",
+    "twilight": "soft dynamic gradient on day or night raster; no second sun or moon",
+    "weather_effects": "render gentle shader/gradient/optional restrained particles between background and hero; no text in any raster"
+  },
+  "condition_mapping": {
+    "clear": {
+      "day": "clear_day",
+      "night": "clear_night"
+    },
+    "partly_cloudy": {
+      "day": "partly_cloudy_day",
+      "night": "partly_cloudy_night"
+    },
+    "mostly_cloudy": {
+      "day": "mostly_cloudy_day",
+      "night": "overcast"
+    },
+    "overcast": "overcast",
+    "drizzle": "drizzle",
+    "rain": "rain",
+    "heavy_rain": "heavy_rain",
+    "rain_showers": {
+      "day": "showers_day",
+      "night": "showers_night"
+    },
+    "thunderstorm": "thunderstorm",
+    "light_snow": "light_snow",
+    "snow": "light_snow",
+    "heavy_snow": "heavy_snow",
+    "sleet": "sleet",
+    "fog": "fog",
+    "hail": "hail",
+    "freezing_rain": "freezing_rain",
+    "freezing_drizzle": "freezing_rain",
+    "wind": "wind",
+    "frost": "frost",
+    "unknown": null
+  },
+  "design_reference": {
+    "examples": "design_reference/hero_design_examples.png",
+    "startseite_b": "design_reference/startseite_b_5_tage.png",
+    "reference_only": true
+  },
+  "notes": [
+    "All photos are AI-generated representative illustrations of terrain types, not live location imagery.",
+    "Provider-specific codes are not hardwired; normalize using existing weather data and provider documentation.",
+    "All images local, no runtime image fetch.",
+    "The frost and wind illustrations are optional explicit condition graphics, not replacements for the provider’s dominant weather status."
+  ]
+}
