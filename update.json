@@ -1,0 +1,14 @@
+{
+  "versionCode": 6,
+  "versionName": "1.2.0",
+  "apkUrl": "https://raw.githubusercontent.com/CyberMolch/WetterPro/updates/WetterPro-1.2.0-release.apk",
+  "sha256": "0af6e0159d1ef51c7936f31d20074b90a5ea0a0f726c1cb01fea8f2111ae799c",
+  "minSdk": 29,
+  "publishedAt": "2026-12-18",
+  "changelog": [
+    "Startseite: Landschaft passend zum Ort (Flachland, Hügelland, Gebirge, Küste, Stadt, See)",
+    "20 neue Wetterillustrationen nach Wetter, Schneedecke und Tageszeit",
+    "Live berechnete Wolken, Regen auf Glas, Schnee, Frost, Hagel und Nebel im Vollbild",
+    "Effekte einstellbar: Aus, Dezent oder Voll"
+  ]
+}
